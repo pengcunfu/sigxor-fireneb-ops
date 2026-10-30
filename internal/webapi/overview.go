@@ -27,6 +27,7 @@ func (s *Server) overview(w http.ResponseWriter, r *http.Request) {
 	recentCount, recentSize, _ := s.cfg.Backups.StatsSince(now.Add(-24 * time.Hour))
 	probeCounts, _ := s.cfg.Probes.CountByStatus()
 	heartbeatCounts, _ := s.cfg.Heartbeats.CountByStatus()
+	hostCounts, _ := s.cfg.Hosts.CountByStatus()
 	unacked, _ := s.cfg.Events.CountUnacked()
 	recentEvents, _ := s.cfg.Events.Recent(10)
 
@@ -76,6 +77,7 @@ func (s *Server) overview(w http.ResponseWriter, r *http.Request) {
 		},
 		"probes":       probeCounts,
 		"heartbeats":   heartbeatCounts,
+		"hosts":        hostCounts,
 		"events":       map[string]any{"unacked": unacked},
 		"recentEvents": eventItems,
 		"appSummaries": summaries,

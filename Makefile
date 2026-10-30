@@ -1,5 +1,5 @@
 # ============================================================
-#  databak - build entry
+#  服务监控中心 (databak) - build entry
 #  Run `make` (or `make help`) to list targets.
 #
 #  KEEP THIS FILE PURE ASCII. GNU Make on Windows (4.4.1 mingw64)
@@ -35,26 +35,29 @@ GOEXE  := $(shell go env GOEXE)
 BIN    := bin/$(BINARY)$(GOEXE)
 
 PLATFORMS := linux/amd64 linux/arm64
+AGENT_PLATFORMS := windows/amd64 linux/amd64 linux/arm64 darwin/arm64
 CONFIG    ?= config.yaml
 
 # ============================================================
 .DEFAULT_GOAL := help
 
-.PHONY: help build run dist clean web web-dev
+.PHONY: help build run dist agent agent-dist clean web web-dev
 
 help:
 	@echo "$(BINARY) - available commands"
 	@echo ""
-	@echo "  make build    Build $(BIN)"
-	@echo "  make run      Build, then start with $(CONFIG)"
-	@echo "  make web      Build the Vue admin UI into web/dist (needs Node)"
-	@echo "  make web-dev  Run the Vite dev server on :5173"
-	@echo "  make dist     Cross-compile $(words $(PLATFORMS)) linux targets into dist/"
-	@echo "  make clean    Remove bin/ and dist/"
+	@echo "  make build       Build $(BIN)"
+	@echo "  make run         Build, then start with $(CONFIG)"
+	@echo "  make agent       Build bin/agent$(GOEXE) (local platform)"
+	@echo "  make agent-dist  Cross-compile $(words $(AGENT_PLATFORMS)) agent targets into dist/"
+	@echo "  make web         Build the Vue admin UI into web/dist (needs Node)"
+	@echo "  make web-dev     Run the Vite dev server on :5173"
+	@echo "  make dist        Cross-compile $(words $(PLATFORMS)) linux targets into dist/"
+	@echo "  make clean       Remove bin/ and dist/"
 	@echo ""
 	@echo "  Tests: type 'go test ./...' directly."
 	@echo "  UI changes: run make web before make build/dist."
-	@echo "  First run: cp config.yaml.example config.yaml"
+	@echo "  First run: cp config.yaml.example config.yaml && cp agent.example.yaml agent.yaml"
 
 build:
 	@go build -trimpath -o $(BIN) ./cmd/databak
@@ -79,6 +82,20 @@ dist:
 		os=$${p%/*}; arch=$${p#*/}; \
 		out=dist/$(BINARY)-$$os-$$arch; \
 		GOOS=$$os GOARCH=$$arch CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$$(git describe --tags --always 2>/dev/null || echo dev)" -o $$out ./cmd/databak || exit 1; \
+		echo "[ok] $$out"; \
+	done
+
+agent:
+	@go build -trimpath -ldflags "-s -w -X main.version=$$(git describe --tags --always 2>/dev/null || echo dev)" -o bin/agent$(GOEXE) ./cmd/agent
+	@echo "[ok] built bin/agent$(GOEXE)"
+
+agent-dist:
+	@mkdir -p dist
+	@for p in $(AGENT_PLATFORMS); do \
+		os=$${p%/*}; arch=$${p#*/}; \
+		ext=$$( [ "$$os" = "windows" ] && echo .exe || echo "" ); \
+		out=dist/smon-agent-$$os-$$arch$$ext; \
+		GOOS=$$os GOARCH=$$arch CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$$(git describe --tags --always 2>/dev/null || echo dev)" -o $$out ./cmd/agent || exit 1; \
 		echo "[ok] $$out"; \
 	done
 

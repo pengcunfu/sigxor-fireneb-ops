@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -15,6 +16,7 @@ const (
 	adminCtxKey   ctxKey = 1
 	appCtxKey     ctxKey = 2
 	apiKeyCtxKey  ctxKey = 3
+	hostCtxKey    ctxKey = 4
 	sessionCookie        = "dbk_token"
 )
 
@@ -75,11 +77,20 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "请求体格式错误")
 		return
 	}
+	ip := clientIP(r)
+	if locked, retry := s.loginGuard.check(req.Username, ip); locked {
+		w.Header().Set("Retry-After", strconv.Itoa(retry))
+		writeError(w, http.StatusTooManyRequests,
+			"失败次数过多，账号已锁定 "+strconv.Itoa(retry)+" 秒")
+		return
+	}
 	u, err := s.cfg.Users.Authenticate(req.Username, req.Password)
 	if err != nil {
+		s.loginGuard.recordFailure(req.Username, ip)
 		writeError(w, http.StatusUnauthorized, "用户名或密码错误")
 		return
 	}
+	s.loginGuard.reset(req.Username, ip)
 	tok, err := s.tokens.issue(u.ID, u.Username)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "无法生成会话")

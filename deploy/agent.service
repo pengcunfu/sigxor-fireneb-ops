@@ -1,0 +1,27 @@
+# 服务监控中心 agent 的 systemd 单元
+# 安装：
+#   sudo cp agent-linux-amd64 /usr/local/bin/smon-agent
+#   sudo mkdir -p /etc/smon /var/lib/smon
+#   sudo cp agent.yaml /etc/smon/agent.yaml
+#   sudo cp deploy/agent.service /etc/systemd/system/smon-agent.service
+#   sudo systemctl daemon-reload && sudo systemctl enable --now smon-agent
+[Unit]
+Description=服务监控中心 agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# 普通用户即可运行：指标采集与服务状态读取不需要管理员权限
+User=nobody
+ExecStart=/usr/local/bin/smon-agent -c /etc/smon/agent.yaml
+Restart=on-failure
+RestartSec=10
+# agent.id 的默认位置在 /etc/smon，需要可写
+ReadWritePaths=/etc/smon
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

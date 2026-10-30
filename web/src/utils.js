@@ -14,6 +14,8 @@ export const STATUS_LABEL = {
   stale: '超时',
   unknown: '未知',
   disabled: '停用',
+  online: '在线',
+  offline: '掉线',
 }
 
 export const SEVERITY_LABEL = {
@@ -29,6 +31,10 @@ export const EVENT_KIND_LABEL = {
   heartbeat_recovered: '心跳恢复',
   instance_error: '实例异常',
   backup_overdue: '备份逾期',
+  host_offline: '服务器掉线',
+  host_online: '服务器上线',
+  metric_firing: '指标告警',
+  metric_resolved: '指标恢复',
   test: '测试',
 }
 
@@ -85,9 +91,11 @@ export function statusTone(status) {
   switch (status) {
     case 'ok':
     case 'up':
+    case 'online':
       return 'success'
     case 'error':
     case 'down':
+    case 'offline':
       return 'danger'
     case 'stale':
     case 'unknown':

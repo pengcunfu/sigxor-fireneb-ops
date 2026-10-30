@@ -15,15 +15,18 @@ import (
 	"testing"
 
 	"databak/internal/blob"
+	"databak/internal/metricalert"
 	"databak/internal/probe"
 	"databak/internal/storage"
 	"databak/internal/webapi"
+	"gorm.io/gorm"
 )
 
 type harness struct {
 	t   *testing.T
 	ts  *httptest.Server
 	cfg webapi.Config
+	db  *gorm.DB
 }
 
 func newHarness(t *testing.T) *harness {
@@ -63,6 +66,10 @@ func newHarnessWith(t *testing.T, blobs webapi.BlobStore) *harness {
 		Heartbeats:     storage.NewHeartbeatStore(db),
 		Events:         storage.NewEventStore(db),
 		Settings:       storage.NewSettingStore(db),
+		Hosts:          storage.NewHostStore(db),
+		AgentKeys:      storage.NewAgentKeyStore(db),
+		MetricRules:    storage.NewMetricRuleStore(db),
+		Licenses:       storage.NewLicenseStore(db),
 		Blobs:          blobs,
 		Runner:         probe.NewRunner(storage.NewProbeStore(db), 2, 1, slog.Default()),
 		JWTSecret:      "test-secret",
@@ -73,12 +80,28 @@ func newHarnessWith(t *testing.T, blobs webapi.BlobStore) *harness {
 	if _, err := cfg.Users.Create("admin", "password123", "管理员"); err != nil {
 		t.Fatal(err)
 	}
+	// Wire the metric engine to the same stores as the API config.
+	cfg.MetricEngine = &metricalert.Engine{
+		Rules:  cfg.MetricRules,
+		Hosts:  cfg.Hosts,
+		Events: cfg.Events,
+		Log:    slog.New(slog.NewTextHandler(io.Discard, nil)),
+	}
+
 	ts := httptest.NewServer(webapi.New(cfg).Handler())
 	t.Cleanup(ts.Close)
-	return &harness{t: t, ts: ts, cfg: cfg}
+	return &harness{t: t, ts: ts, cfg: cfg, db: db}
 }
 
 func (h *harness) do(method, path, token string, body any) (int, map[string]any) {
+	h.t.Helper()
+	if token != "" && strings.HasPrefix(token, "dbk_") {
+		return h.doWithHeader(method, path, "X-API-Key", token, body)
+	}
+	return h.doWithHeader(method, path, "Authorization", "Bearer "+token, body)
+}
+
+func (h *harness) doWithHeader(method, path, header, value string, body any) (int, map[string]any) {
 	h.t.Helper()
 	var rdr io.Reader
 	if body != nil {
@@ -95,12 +118,8 @@ func (h *harness) do(method, path, token string, body any) (int, map[string]any)
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	if token != "" {
-		if strings.HasPrefix(token, "dbk_") {
-			req.Header.Set("X-API-Key", token)
-		} else {
-			req.Header.Set("Authorization", "Bearer "+token)
-		}
+	if value != "" {
+		req.Header.Set(header, value)
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {

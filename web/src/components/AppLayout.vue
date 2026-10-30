@@ -4,8 +4,8 @@
       <div class="brand" :class="{ compact: collapsed }">
         <div class="brand-logo">db</div>
         <div v-if="!collapsed" class="brand-text">
-          <strong>databak</strong>
-          <small>{{ store.siteName }}</small>
+          <strong>服务监控中心</strong>
+          <small v-if="store.siteName && store.siteName !== '服务监控中心'">{{ store.siteName }}</small>
         </div>
       </div>
 
@@ -24,6 +24,10 @@
           <el-icon><Box /></el-icon>
           <template #title>应用</template>
         </el-menu-item>
+        <el-menu-item index="/hosts">
+          <el-icon><Monitor /></el-icon>
+          <template #title>服务器</template>
+        </el-menu-item>
         <el-menu-item index="/backups">
           <el-icon><FolderOpened /></el-icon>
           <template #title>备份库</template>
@@ -31,6 +35,14 @@
         <el-menu-item index="/probes">
           <el-icon><Aim /></el-icon>
           <template #title>探针</template>
+        </el-menu-item>
+        <el-menu-item index="/metric-rules">
+          <el-icon><Warning /></el-icon>
+          <template #title>指标告警</template>
+        </el-menu-item>
+        <el-menu-item index="/licenses">
+          <el-icon><Key /></el-icon>
+          <template #title>授权管理</template>
         </el-menu-item>
         <el-menu-item index="/events">
           <el-icon><Bell /></el-icon>
@@ -88,10 +100,13 @@ import {
   Expand,
   Fold,
   FolderOpened,
+  Key,
+  Monitor,
   Odometer,
   Refresh,
   Setting,
   SwitchButton,
+  Warning,
 } from '@element-plus/icons-vue'
 import { logout, store } from '../store'
 

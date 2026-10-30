@@ -57,6 +57,21 @@
                 <el-input-number v-model="settingsForm.event_retention_days" :min="0" :max="3650" controls-position="right" />
               </el-form-item>
             </el-col>
+            <el-col :xs="24" :sm="12">
+              <el-form-item label="服务器快照保留天数">
+                <el-input-number v-model="settingsForm.host_snapshot_retention_days" :min="0" :max="365" controls-position="right" />
+              </el-form-item>
+            </el-col>
+            <el-col :xs="24" :sm="12">
+              <el-form-item label="服务器进程样本保留天数">
+                <el-input-number v-model="settingsForm.host_process_retention_days" :min="0" :max="365" controls-position="right" />
+              </el-form-item>
+            </el-col>
+            <el-col :xs="24" :sm="12">
+              <el-form-item label="服务器服务状态保留天数">
+                <el-input-number v-model="settingsForm.host_service_retention_days" :min="0" :max="365" controls-position="right" />
+              </el-form-item>
+            </el-col>
           </el-row>
           <el-alert type="info" :closable="false" show-icon title="0 表示永久保留。备份文件的保留策略按应用单独配置。" />
         </el-card>
@@ -311,12 +326,15 @@ const loading = ref(true)
 const error = ref('')
 
 const settingsForm = reactive({
-  site_name: 'databak',
+  site_name: '服务监控中心',
   notify_enabled: true,
   notify_min_severity: 'warning',
   webhook_url: '',
   probe_result_retention_days: 7,
   event_retention_days: 90,
+  host_snapshot_retention_days: 7,
+  host_process_retention_days: 2,
+  host_service_retention_days: 3,
   max_upload_bytes: 2147483648,
   default_retention_count: 20,
   default_retention_days: 30,
@@ -353,12 +371,15 @@ async function load() {
   try {
     const [s, cfg] = await Promise.all([api.get('/api/settings'), api.get('/api/storage/config')])
     Object.assign(settingsForm, {
-      site_name: s.site_name || 'databak',
+      site_name: s.site_name || '服务监控中心',
       notify_enabled: s.notify_enabled !== 'false',
       notify_min_severity: s.notify_min_severity || 'warning',
       webhook_url: s.webhook_url || '',
       probe_result_retention_days: Number(s.probe_result_retention_days || 0),
       event_retention_days: Number(s.event_retention_days || 0),
+      host_snapshot_retention_days: Number(s.host_snapshot_retention_days || 0),
+      host_process_retention_days: Number(s.host_process_retention_days || 0),
+      host_service_retention_days: Number(s.host_service_retention_days || 0),
       max_upload_bytes: Number(s.max_upload_bytes || 0),
       default_retention_count: Number(s.default_retention_count || 0),
       default_retention_days: Number(s.default_retention_days || 0),
@@ -401,12 +422,15 @@ async function saveSettings() {
   savingSettings.value = true
   try {
     const payload = {
-      site_name: settingsForm.site_name.trim() || 'databak',
+      site_name: settingsForm.site_name.trim() || '服务监控中心',
       notify_enabled: settingsForm.notify_enabled ? 'true' : 'false',
       notify_min_severity: settingsForm.notify_min_severity,
       webhook_url: settingsForm.webhook_url.trim(),
       probe_result_retention_days: String(settingsForm.probe_result_retention_days ?? 0),
       event_retention_days: String(settingsForm.event_retention_days ?? 0),
+      host_snapshot_retention_days: String(settingsForm.host_snapshot_retention_days ?? 0),
+      host_process_retention_days: String(settingsForm.host_process_retention_days ?? 0),
+      host_service_retention_days: String(settingsForm.host_service_retention_days ?? 0),
       max_upload_bytes: String(settingsForm.max_upload_bytes ?? 0),
       default_retention_count: String(settingsForm.default_retention_count ?? 0),
       default_retention_days: String(settingsForm.default_retention_days ?? 0),

@@ -16,6 +16,7 @@ a throwaway instance. Exits non-zero on the first assertion failure.
 import hashlib
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -281,7 +282,89 @@ def main():
     _, admin_dl = request("GET", f"/api/backups/{backup_id}/download", token=token, raw=True)
     expect(admin_dl == payload, "admin download endpoint works")
 
+    run_agent_checks(token, api_key)
+    run_license_checks(token)
+
     print("\nAll smoke checks passed.")
+
+
+def code_of(fn):
+    """Run fn() and return the HTTP status code, swallowing the expected
+    AssertionError raised by request() on non-2xx responses."""
+    try:
+        fn()
+        return 200
+    except AssertionError as exc:
+        m = re.search(r"-> (\d+):", str(exc))
+        return int(m.group(1)) if m else 0
+
+
+def run_agent_checks(token, api_key):
+    print("\nagent monitoring:")
+    _, host = request("POST", "/api/hosts", token=token, body={"name": "smoke-host"})
+    host_id = host["id"]
+    _, key = request("POST", f"/api/hosts/{host_id}/keys", token=token)
+    agent_key = key["key"]
+
+    # Rule first: it must exist before the report lands for the engine to see it.
+    request("POST", "/api/metric-rules", token=token, body={
+        "name": "smoke-cpu", "hostId": host_id, "metric": "cpu_usage",
+        "operator": "gt", "threshold": 5, "durationTicks": 1, "severity": "info",
+    })
+
+    report = {
+        "machineId": "smoke-machine-1", "hostname": "smoke-host", "os": "linux",
+        "osVersion": "test", "arch": "amd64", "agentVersion": "smoke",
+        "snapshot": {
+            "ts": int(time.time() * 1000), "cpuUsage": 10.0, "cpuCores": 4,
+            "memTotal": 8589934592, "memUsed": 4294967296, "memAvail": 4294967296,
+            "memUsagePct": 50.0, "netRxBps": 1024, "netTxBps": 2048, "uptimeSec": 60,
+            "disks": [{"mount": "/", "total": 100, "used": 25, "usedPct": 25.0}],
+        },
+        "processes": [{"pid": 1, "name": "smoked", "cpuPercent": 1.0, "memPercent": 0.5}],
+        "services": [{"name": "smoked.service", "isActive": True, "activeState": "active"}],
+    }
+    resp, body = request("POST", "/api/v1/agent/report", headers={"X-Agent-Key": agent_key}, body=report)
+    expect(resp.status == 200 and body["status"] == "online", "agent report accepted and host online")
+    expect(code_of(lambda: request("POST", "/api/v1/agent/report", body=report)) == 401,
+           "agent report without key is rejected")
+    expect(code_of(lambda: request("POST", "/api/v1/agent/report", key=agent_key, body=report)) == 401,
+           "agent key cannot be used as app key")
+
+    _, detail = request("GET", f"/api/hosts/{host_id}", token=token)
+    expect(detail["status"] == "online" and detail["os"] == "linux", "host detail shows agent data")
+    _, hist = request("GET", f"/api/hosts/{host_id}/metrics/history?metric=cpu_usage", token=token)
+    expect(len(hist["points"]) >= 1, "metric history returns points")
+    _, procs = request("GET", f"/api/hosts/{host_id}/processes", token=token)
+    expect(procs["items"][0]["name"] == "smoked", "process sample stored")
+
+    events = request("GET", "/api/events?per=20", token=token)[1]
+    expect(any(e["kind"] == "metric_firing" for e in events["items"]), "metric rule fired on report")
+
+
+def run_license_checks(token):
+    print("\nlicense:")
+    _, lic = request("POST", "/api/licenses", token=token, body={
+        "machine_code": "SMOKE-MACHINE-01", "name": "smoke", "days": 365,
+    })
+    license_id = lic["id"]
+    resp, body = request("POST", "/api/v1/licenses/verify", body={"machine_code": "SMOKE-MACHINE-01"})
+    expect(resp.status == 200 and body["status"] == "success" and body["days_remaining"] >= 364,
+           "license verify ok")
+    expect(code_of(lambda: request("POST", "/api/v1/licenses/verify", body={"machine_code": "SMOKE-UNKNOWN-01"})) == 404,
+           "unknown machine 404")
+    expect(code_of(lambda: request("POST", f"/api/licenses/{license_id}/revoke", token=token)) == 200,
+           "license revoked")
+    expect(code_of(lambda: request("POST", "/api/v1/licenses/verify", body={"machine_code": "SMOKE-MACHINE-01"})) == 403,
+           "revoked license verify 403")
+    expect(code_of(lambda: request("POST", f"/api/licenses/{license_id}/restore", token=token)) == 200,
+           "license restored")
+    expect(code_of(lambda: request("POST", f"/api/licenses/{license_id}/extend", token=token, body={"days": 30})) == 200,
+           "license extended")
+    _, stats = request("GET", "/api/licenses/stats", token=token)
+    expect(stats["total"] >= 1 and stats["active"] >= 1, "license stats aggregate")
+    _, audits = request("GET", "/api/license-audits", token=token)
+    expect(len(audits["items"]) >= 3, "license audit log recorded")
 
 
 if __name__ == "__main__":

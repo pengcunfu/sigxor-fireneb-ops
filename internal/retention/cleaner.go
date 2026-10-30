@@ -19,6 +19,7 @@ type Cleaner struct {
 	Probes       *storage.ProbeStore
 	Events       *storage.EventStore
 	Settings     *storage.SettingStore
+	Hosts        *storage.HostStore
 	Blobs        blob.Backend
 	DailyEvery   time.Duration
 	OverdueEvery time.Duration
@@ -130,6 +131,30 @@ func (c *Cleaner) CleanOnce(now time.Time) {
 			c.Log.Error("retention: prune events", "err", err)
 		} else if n > 0 {
 			c.Log.Info("retention: pruned events", "rows", n)
+		}
+	}
+
+	if c.Hosts != nil {
+		for _, spec := range []struct {
+			key   string
+			def   int
+			prune func(time.Time) (int64, error)
+			name  string
+		}{
+			{"host_snapshot_retention_days", 7, c.Hosts.PruneSnapshots, "host snapshots"},
+			{"host_process_retention_days", 2, c.Hosts.PruneProcesses, "host processes"},
+			{"host_service_retention_days", 3, c.Hosts.PruneServices, "host services"},
+		} {
+			days := intSetting(c.Settings, spec.key, spec.def)
+			if days <= 0 {
+				continue
+			}
+			cutoff := now.AddDate(0, 0, -days)
+			if n, err := spec.prune(cutoff); err != nil {
+				c.Log.Error("retention: prune "+spec.name, "err", err)
+			} else if n > 0 {
+				c.Log.Info("retention: pruned "+spec.name, "rows", n)
+			}
 		}
 	}
 }

@@ -5,7 +5,7 @@
         <router-link to="/docs" class="docs-brand">
           <div class="docs-logo">db</div>
           <div>
-            <strong>databak</strong>
+            <strong>服务监控中心</strong>
             <small>备份与探活平台文档</small>
           </div>
         </router-link>
@@ -30,7 +30,7 @@
     </main>
 
     <footer class="docs-footer">
-      databak · 自托管备份与探活平台 · 文档随二进制一起发布
+      服务监控中心 · 自托管备份与探活平台 · 文档随二进制一起发布
     </footer>
   </div>
 </template>

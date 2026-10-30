@@ -14,12 +14,15 @@ import (
 
 // settingDefaults are seeded at startup and shown when a key is absent.
 var settingDefaults = map[string]string{
-	"site_name":                     "databak",
+	"site_name":                     "服务监控中心",
 	"webhook_url":                   "",
 	"notify_enabled":                "true",
 	"notify_min_severity":           "warning",
 	"probe_result_retention_days":   "7",
 	"event_retention_days":          "90",
+	"host_snapshot_retention_days":  "7",
+	"host_process_retention_days":   "2",
+	"host_service_retention_days":   "3",
 	"default_retention_count":       "20",
 	"default_retention_days":        "30",
 	"default_heartbeat_timeout_sec": "180",

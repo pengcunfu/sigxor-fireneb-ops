@@ -1,6 +1,8 @@
 # build artifacts
 /bin/
 /dist/
+/agent
+/agent.yaml
 # runtime data (SQLite + backup blobs)
 /data/
 # local test data (smoke tests, screenshots)

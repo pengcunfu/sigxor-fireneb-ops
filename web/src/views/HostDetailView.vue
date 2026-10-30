@@ -1,0 +1,274 @@
+<template>
+  <div v-if="host" class="page">
+    <div class="detail-head">
+      <div>
+        <h2 class="detail-title">
+          {{ host.name || host.hostname }}
+          <el-tag :type="statusTone(host.status)" size="small">{{ statusLabel(host.status) }}</el-tag>
+        </h2>
+        <div class="detail-meta">
+          {{ osLabel }} · {{ host.arch }} · {{ host.publicIp || 'IP 未知' }}
+          · {{ host.cpuCores }} 核 · {{ fmtSize(host.memTotal) }}
+          · Agent {{ host.agentVersion || '—' }}
+          · 最近上报 {{ relTime(host.lastReportAt) }}
+        </div>
+      </div>
+      <div class="detail-actions">
+        <el-select v-model="rangeHours" style="width: 110px" @change="loadHistory">
+          <el-option label="最近 1 小时" :value="1" />
+          <el-option label="最近 6 小时" :value="6" />
+          <el-option label="最近 24 小时" :value="24" />
+          <el-option label="最近 7 天" :value="168" />
+        </el-select>
+        <el-button @click="refreshAll">刷新</el-button>
+        <el-button @click="keysOpen = true">Agent 密钥</el-button>
+      </div>
+    </div>
+
+    <el-row :gutter="16" class="charts">
+      <el-col :span="8">
+        <el-card shadow="never">
+          <template #header>CPU 使用率 (%)</template>
+          <LineChart :series="cpuSeries" :height="200" />
+        </el-card>
+      </el-col>
+      <el-col :span="8">
+        <el-card shadow="never">
+          <template #header>内存使用率 (%)</template>
+          <LineChart :series="memSeries" :height="200" />
+        </el-card>
+      </el-col>
+      <el-col :span="8">
+        <el-card shadow="never">
+          <template #header>网络 (Mbps)</template>
+          <LineChart :series="netSeries" :height="200" :y-formatter="bpsFmt" />
+        </el-card>
+      </el-col>
+    </el-row>
+
+    <el-card shadow="never" class="block">
+      <template #header>磁盘</template>
+      <el-table :data="disks" size="small">
+        <el-table-column prop="mount" label="挂载点" min-width="140" />
+        <el-table-column label="容量" width="110">
+          <template #default="{ row }">{{ fmtSize(row.total) }}</template>
+        </el-table-column>
+        <el-table-column label="已用" width="110">
+          <template #default="{ row }">{{ fmtSize(row.used) }}</template>
+        </el-table-column>
+        <el-table-column label="使用率" min-width="200">
+          <template #default="{ row }">
+            <el-progress :percentage="Math.min(100, Math.round(row.usedPct))"
+              :status="row.usedPct >= 90 ? 'exception' : row.usedPct >= 75 ? 'warning' : 'success'" />
+          </template>
+        </el-table-column>
+      </el-table>
+    </el-card>
+
+    <el-card shadow="never" class="block">
+      <el-tabs v-model="tab">
+        <el-tab-pane label="进程" name="processes">
+          <el-table :data="processes" size="small" max-height="420">
+            <el-table-column prop="pid" label="PID" width="90" />
+            <el-table-column prop="name" label="名称" min-width="160" />
+            <el-table-column prop="user" label="用户" width="130" />
+            <el-table-column label="CPU%" width="90" sortable :sort-by="'cpuPercent'">
+              <template #default="{ row }">{{ row.cpuPercent.toFixed(1) }}</template>
+            </el-table-column>
+            <el-table-column label="内存%" width="90">
+              <template #default="{ row }">{{ row.memPercent.toFixed(1) }}</template>
+            </el-table-column>
+            <el-table-column label="RSS" width="110">
+              <template #default="{ row }">{{ fmtSize(row.memRss) }}</template>
+            </el-table-column>
+            <el-table-column prop="cmdline" label="命令行" min-width="220" show-overflow-tooltip />
+          </el-table>
+        </el-tab-pane>
+        <el-tab-pane :label="`服务 (${activeServiceCount} 运行中)`" name="services">
+          <el-input v-model="serviceFilter" placeholder="筛选服务名" clearable style="width: 220px; margin-bottom: 12px" />
+          <el-table :data="filteredServices" size="small" max-height="420">
+            <el-table-column prop="name" label="名称" min-width="200" />
+            <el-table-column prop="description" label="描述" min-width="200" show-overflow-tooltip />
+            <el-table-column label="状态" width="100">
+              <template #default="{ row }">
+                <el-tag :type="row.isActive ? 'success' : 'info'" size="small">
+                  {{ row.isActive ? '运行中' : '已停止' }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="自启" width="80">
+              <template #default="{ row }">{{ row.enabled ? '是' : '否' }}</template>
+            </el-table-column>
+            <el-table-column prop="mainPid" label="PID" width="90" />
+          </el-table>
+        </el-tab-pane>
+      </el-tabs>
+    </el-card>
+
+    <el-dialog v-model="keysOpen" title="Agent 密钥" width="560px">
+      <template v-if="newKey">
+        <el-alert type="warning" :closable="false" class="key-alert" title="密钥只显示这一次，请立即复制保存" />
+        <el-input :model-value="newKey" readonly>
+          <template #append><el-button @click="copyText(newKey)">复制</el-button></template>
+        </el-input>
+      </template>
+      <el-table v-else :data="keys" size="small">
+        <el-table-column prop="prefix" label="密钥" width="140" />
+        <el-table-column label="最近使用">
+          <template #default="{ row }">{{ relTime(row.lastUsedAt) }}</template>
+        </el-table-column>
+        <el-table-column label="创建时间">
+          <template #default="{ row }">{{ fmtTime(row.createdAt) }}</template>
+        </el-table-column>
+        <el-table-column label="" width="90" align="right">
+          <template #default="{ row }">
+            <el-button v-if="!row.revokedAt" text size="small" type="danger" @click="revoke(row)">吊销</el-button>
+            <el-tag v-else size="small" type="info">已吊销</el-tag>
+          </template>
+        </el-table-column>
+      </el-table>
+      <template #footer>
+        <el-button @click="keysOpen = false">关闭</el-button>
+        <el-button type="primary" @click="genKey">生成新密钥</el-button>
+      </template>
+    </el-dialog>
+  </div>
+  <div v-else class="page"><el-skeleton :rows="6" animated /></div>
+</template>
+
+<script setup>
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { api } from '../api'
+import LineChart from '../components/LineChart.vue'
+import { copyText, fmtSize, fmtTime, relTime, statusLabel, statusTone } from '../utils'
+import { ElMessage, ElMessageBox } from 'element-plus'
+
+const route = useRoute()
+const id = route.params.id
+
+const host = ref(null)
+const rangeHours = ref(24)
+const cpuSeries = ref([])
+const memSeries = ref([])
+const netSeries = ref([])
+const processes = ref([])
+const services = ref([])
+const serviceFilter = ref('')
+const tab = ref('processes')
+const disks = ref([])
+
+const keysOpen = ref(false)
+const keys = ref([])
+const newKey = ref('')
+
+let timer = null
+
+const osLabel = computed(() => {
+  if (!host.value?.os) return '—'
+  const name = { windows: 'Windows', linux: 'Linux', darwin: 'macOS' }[host.value.os] || host.value.os
+  return host.value.osVersion ? `${name} ${host.value.osVersion}` : name
+})
+const activeServiceCount = computed(() => services.value.filter((s) => s.isActive).length)
+const filteredServices = computed(() => {
+  const q = serviceFilter.value.trim().toLowerCase()
+  if (!q) return services.value
+  return services.value.filter((s) => s.name.toLowerCase().includes(q))
+})
+const bpsFmt = (v) => {
+  const n = Number(v) || 0
+  if (n >= 1e6) return (n / 1e6).toFixed(1) + ' M'
+  if (n >= 1e3) return (n / 1e3).toFixed(1) + ' K'
+  return n.toFixed(0)
+}
+
+function fromISO() {
+  return new Date(Date.now() - rangeHours.value * 3600 * 1000).toISOString()
+}
+
+async function loadHost() {
+  try {
+    const data = await api.get('/api/hosts/' + id)
+    host.value = data
+    disks.value = (data.latestSnapshot && data.latestSnapshot.disks) || []
+  } catch (err) {
+    if (err.message !== 'unauthorized') ElMessage.error(err.message)
+  }
+}
+
+async function loadHistory() {
+  const from = fromISO()
+  const fetchMetric = (metric, target = '') =>
+    api.get(`/api/hosts/${id}/metrics/history?metric=${metric}&target=${encodeURIComponent(target)}&from=${from}`)
+  try {
+    const [cpu, mem, rx, tx] = await Promise.all([
+      fetchMetric('cpu_usage'),
+      fetchMetric('mem_usage'),
+      fetchMetric('net_rx_bps'),
+      fetchMetric('net_tx_bps'),
+    ])
+    const toMbps = (pts) => (pts || []).map((p) => ({ ts: p.ts, value: (p.value * 8) / 1e6 }))
+    cpuSeries.value = [{ name: 'CPU %', points: cpu.points }]
+    memSeries.value = [{ name: '内存 %', points: mem.points }]
+    netSeries.value = [
+      { name: '下行 Mbps', points: toMbps(rx.points) },
+      { name: '上行 Mbps', points: toMbps(tx.points) },
+    ]
+  } catch (err) {
+    if (err.message !== 'unauthorized') ElMessage.error(err.message)
+  }
+}
+
+async function loadSamples() {
+  try {
+    const [p, s] = await Promise.all([
+      api.get(`/api/hosts/${id}/processes`),
+      api.get(`/api/hosts/${id}/services`),
+    ])
+    processes.value = p.items || []
+    services.value = s.items || []
+  } catch (err) {
+    if (err.message !== 'unauthorized') ElMessage.error(err.message)
+  }
+}
+
+async function refreshAll() {
+  await Promise.all([loadHost(), loadHistory(), loadSamples()])
+}
+
+async function genKey() {
+  try {
+    const data = await api.post(`/api/hosts/${id}/keys`)
+    newKey.value = data.key
+    keys.value = await api.get(`/api/hosts/${id}/keys`).then((d) => d.items || [])
+  } catch (err) {
+    ElMessage.error(err.message)
+  }
+}
+
+async function revoke(row) {
+  await ElMessageBox.confirm('吊销后该 agent 将无法上报。', '吊销密钥')
+  try {
+    await api.del(`/api/hosts/${id}/keys/${row.id}`)
+    keys.value = await api.get(`/api/hosts/${id}/keys`).then((d) => d.items || [])
+  } catch (err) {
+    ElMessage.error(err.message)
+  }
+}
+
+onMounted(() => {
+  refreshAll()
+  timer = setInterval(loadHost, 30_000)
+})
+onBeforeUnmount(() => timer && clearInterval(timer))
+</script>
+
+<style scoped>
+.detail-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; }
+.detail-title { margin: 0 0 6px; display: flex; align-items: center; gap: 8px; }
+.detail-meta { color: var(--el-text-color-secondary); font-size: 13px; }
+.detail-actions { display: flex; gap: 8px; }
+.charts { margin-bottom: 16px; }
+.block { margin-bottom: 16px; }
+.key-alert { margin-bottom: 12px; }
+</style>

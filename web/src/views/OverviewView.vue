@@ -7,6 +7,12 @@
       <div class="stat-grid">
         <StatCard label="应用" :value="data.apps.total" :sub="`${data.apps.enabled} 个启用`" tone="info" />
         <StatCard
+          label="服务器在线"
+          :value="hosts.online"
+          :sub="hosts.offline > 0 ? `${hosts.offline} 台掉线` : `共 ${hostsTotal} 台`"
+          :tone="hostsTotal === 0 ? 'muted' : hosts.offline > 0 ? 'bad' : 'ok'"
+        />
+        <StatCard
           label="在线实例"
           :value="hb.ok"
           :sub="`共 ${hbTotal} 个实例`"
@@ -128,6 +134,8 @@ const error = ref('')
 let timer = null
 
 const hb = computed(() => data.value?.heartbeats || { ok: 0, error: 0, stale: 0 })
+const hosts = computed(() => data.value?.hosts || { online: 0, offline: 0, unknown: 0 })
+const hostsTotal = computed(() => hosts.value.online + hosts.value.offline + hosts.value.unknown)
 const pr = computed(() => data.value?.probes || { up: 0, down: 0, unknown: 0 })
 const hbTotal = computed(() => hb.value.ok + hb.value.error + hb.value.stale)
 const prTotal = computed(() => pr.value.up + pr.value.down + pr.value.unknown)

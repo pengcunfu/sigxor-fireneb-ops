@@ -43,6 +43,17 @@ const (
 	EventHeartbeatRecover = "heartbeat_recovered"
 	EventInstanceError    = "instance_error"
 	EventBackupOverdue    = "backup_overdue"
+	EventHostOffline      = "host_offline"
+	EventHostOnline       = "host_online"
+	EventMetricFiring     = "metric_firing"
+	EventMetricResolved   = "metric_resolved"
+)
+
+// Host statuses, driven by agent reports and the offline sweeper.
+const (
+	HostOnline  = "online"
+	HostOffline = "offline"
+	HostUnknown = "unknown"
 )
 
 // Severities, ordered.
@@ -201,6 +212,7 @@ type Heartbeat struct {
 type Event struct {
 	ID             uint  `gorm:"primaryKey"`
 	AppID          *uint `gorm:"index"`
+	HostID         *uint `gorm:"index"`
 	ProbeID        *uint
 	BackupID       *uint
 	Kind           string `gorm:"size:48;index;not null"`
@@ -218,4 +230,145 @@ type Setting struct {
 	Key       string `gorm:"primaryKey;size:64"`
 	Value     string `gorm:"size:4096"`
 	UpdatedAt time.Time
+}
+
+// MetricRule is a threshold alert over agent-reported metrics. The rule fires
+// after DurationTicks consecutive breaches and resolves when the metric comes
+// back; the state machine lives in internal/metricalert.
+type MetricRule struct {
+	ID              uint   `gorm:"primaryKey"`
+	Name            string `gorm:"size:128;not null"`
+	HostID          *uint  `gorm:"index"` // nil = all hosts
+	Metric          string `gorm:"size:32;not null"`
+	Target          string `gorm:"size:255"` // e.g. mount point for disk_used_percent
+	Operator        string `gorm:"size:2;not null"` // gt | ge | lt | le
+	Threshold       float64
+	DurationTicks   int    `gorm:"default:1"`
+	Severity        string `gorm:"size:16;default:warning"`
+	CooldownSec     int    `gorm:"default:900"`
+	NotifyOnResolve bool   `gorm:"default:true"`
+	Enabled         bool   `gorm:"default:true"`
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+}
+
+// License is one software license keyed by the client's machine code. The
+// license key is derived from the machine code at issuance (bcrypt prefix).
+type License struct {
+	ID             uint   `gorm:"primaryKey"`
+	MachineCode    string `gorm:"uniqueIndex;size:128;not null"`
+	LicenseKey     string `gorm:"size:64;not null"`
+	Name           string `gorm:"size:128"` // operator memo
+	ValidUntil     time.Time
+	IsActive       bool   `gorm:"default:true"`
+	AppID          *uint  `gorm:"index"` // optional app binding for verify
+	LastVerifiedAt *time.Time
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+// LicenseAudit records operator actions on licenses.
+type LicenseAudit struct {
+	ID          uint   `gorm:"primaryKey"`
+	Username    string `gorm:"size:64;index"`
+	Action      string `gorm:"size:32"`
+	MachineCode string `gorm:"size:128"`
+	Detail      string `gorm:"size:512"`
+	CreatedAt   time.Time `gorm:"index"`
+}
+
+// Host is one monitored server. Agents report against it; snapshots, process
+// samples and service states hang off the host. Hosts are archived
+// (enabled=false), never hard-deleted.
+type Host struct {
+	ID              uint   `gorm:"primaryKey"`
+	MachineID       string `gorm:"uniqueIndex;size:64;not null"`
+	Hostname        string `gorm:"size:255;not null"`
+	Name            string `gorm:"size:128"`
+	OS              string `gorm:"size:32"`
+	OSVersion       string `gorm:"size:128"`
+	Arch            string `gorm:"size:32"`
+	AgentVersion    string `gorm:"size:64"`
+	PublicIP        string `gorm:"size:64"`
+	CPUCores        int
+	MemTotal        int64
+	Tags            string `gorm:"size:512"` // JSON []string
+	Enabled         bool   `gorm:"default:true"`
+	Status          string `gorm:"size:16;default:unknown;index"`
+	OfflineAfterSec int    `gorm:"default:120"`
+	LastReportAt    *time.Time
+	FirstSeenAt     time.Time
+	Note            string `gorm:"size:1024"`
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+}
+
+// AgentKey authenticates one host's agent. Only the SHA-256 hash is stored;
+// the plaintext is returned once at creation. Distinct from APIKey so an agent
+// key can never be used against the backup API.
+type AgentKey struct {
+	ID         uint   `gorm:"primaryKey"`
+	HostID     uint   `gorm:"index;not null"`
+	KeyHash    string `gorm:"uniqueIndex;size:64;not null"`
+	Prefix     string `gorm:"size:16"`
+	LastUsedAt *time.Time
+	RevokedAt  *time.Time
+	CreatedAt  time.Time
+}
+
+// HostSnapshot is one metric sample for a host. Multi-instance details
+// (per-mount disk usage, per-nic rates) are kept as JSON text columns so a
+// single partition or nic can still be charted afterwards.
+type HostSnapshot struct {
+	ID          uint `gorm:"primaryKey"`
+	HostID      uint `gorm:"index:idx_snap_host_time,priority:1;not null"`
+	Ts          time.Time `gorm:"index:idx_snap_host_time,priority:2;not null"`
+	CPUUsage    float64
+	CPUCores    int
+	Load1       float64
+	Load5       float64
+	Load15      float64
+	MemTotal    int64
+	MemUsed     int64
+	MemAvail    int64
+	MemUsagePct float64
+	SwapTotal   int64
+	SwapUsed    int64
+	Disks       string `gorm:"type:text"` // JSON []agentproto.DiskUsage
+	DiskIO      string `gorm:"type:text"` // JSON []agentproto.DiskIORate
+	Nics        string `gorm:"type:text"` // JSON []agentproto.NetRate
+	NetRxBps    int64
+	NetTxBps    int64
+	UptimeSec   int64
+}
+
+// HostProcess is one row of a host's top-N process sample. Rows are pruned
+// periodically with a shorter retention than snapshots.
+type HostProcess struct {
+	ID         uint `gorm:"primaryKey"`
+	HostID     uint `gorm:"index:idx_hproc_host_time,priority:1;not null"`
+	Ts         time.Time `gorm:"index:idx_hproc_host_time,priority:2;not null"`
+	PID        int32
+	Name       string `gorm:"size:255;index"`
+	User       string `gorm:"size:128"`
+	CPUPercent float64
+	MemPercent float64
+	MemRSS     int64
+	State      string `gorm:"size:32"`
+	Cmdline    string `gorm:"size:256"`
+}
+
+// HostService is one row of a host's OS-service sample. Same retention as
+// HostProcess.
+type HostService struct {
+	ID          uint `gorm:"primaryKey"`
+	HostID      uint `gorm:"index:idx_hsvc_host_time,priority:1;not null"`
+	Ts          time.Time `gorm:"index:idx_hsvc_host_time,priority:2;not null"`
+	Name        string `gorm:"size:255;index"`
+	Description string `gorm:"size:512"`
+	ActiveState string `gorm:"size:32"`
+	IsActive    bool
+	Enabled     bool
+	MainPID     int32
+	ExitCode    int32
 }

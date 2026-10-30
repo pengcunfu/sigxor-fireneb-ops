@@ -19,8 +19,10 @@ import (
 	"syscall"
 	"time"
 
+	"databak/internal/agent"
 	"databak/internal/blob"
 	"databak/internal/config"
+	"databak/internal/metricalert"
 	"databak/internal/notify"
 	"databak/internal/probe"
 	"databak/internal/retention"
@@ -71,6 +73,10 @@ func main() {
 	heartbeats := storage.NewHeartbeatStore(db)
 	events := storage.NewEventStore(db)
 	settings := storage.NewSettingStore(db)
+	hosts := storage.NewHostStore(db)
+	agentKeys := storage.NewAgentKeyStore(db)
+	metricRules := storage.NewMetricRuleStore(db)
+	licenses := storage.NewLicenseStore(db)
 
 	if *resetAdmin {
 		if err := resetBootstrapAdmin(users, cfg); err != nil {
@@ -83,12 +89,15 @@ func main() {
 		fatal("bootstrap admin", err)
 	}
 	defaults := storagecfg.Defaults(cfg.DataDir)
-	defaults["site_name"] = "databak"
+	defaults["site_name"] = "服务监控中心"
 	defaults["webhook_url"] = cfg.Notify.WebhookURL
 	defaults["notify_enabled"] = "true"
 	defaults["notify_min_severity"] = cfg.Notify.MinSeverity
 	defaults["probe_result_retention_days"] = strconv.Itoa(cfg.Probe.ResultRetentionDays)
 	defaults["event_retention_days"] = "90"
+	defaults["host_snapshot_retention_days"] = "7"
+	defaults["host_process_retention_days"] = "2"
+	defaults["host_service_retention_days"] = "3"
 	defaults["default_retention_count"] = strconv.Itoa(cfg.Retention.DefaultCount)
 	defaults["default_retention_days"] = strconv.Itoa(cfg.Retention.DefaultDays)
 	defaults["default_heartbeat_timeout_sec"] = strconv.Itoa(cfg.Heartbeat.DefaultStaleSeconds)
@@ -138,6 +147,13 @@ func main() {
 	runner := probe.NewRunner(probes, cfg.Probe.Concurrency, cfg.Probe.TickSeconds, slog.Default())
 	runner.MaxBody = cfg.Probe.MaxResponseBytes
 	sweeper := &probe.Sweeper{Apps: apps, Heartbeats: heartbeats, Tick: 30 * time.Second, Log: slog.Default()}
+	agentSweeper := &agent.Sweeper{Hosts: hosts, Tick: 30 * time.Second, Log: slog.Default()}
+	metricEngine := &metricalert.Engine{
+		Rules:  metricRules,
+		Hosts:  hosts,
+		Events: events,
+		Log:    slog.Default(),
+	}
 	notifier := notify.New(events, apps, settings, slog.Default())
 	cleaner := &retention.Cleaner{
 		Apps:     apps,
@@ -146,6 +162,7 @@ func main() {
 		Probes:   probes,
 		Events:   events,
 		Settings: settings,
+		Hosts:    hosts,
 		Blobs:    blobs,
 		Log:      slog.Default(),
 	}
@@ -162,6 +179,7 @@ func main() {
 	}
 	start("probe-runner", runner.Run)
 	start("heartbeat-sweeper", sweeper.Run)
+	start("agent-sweeper", agentSweeper.Run)
 	start("notifier", notifier.Run)
 	start("retention", cleaner.Run)
 
@@ -176,6 +194,11 @@ func main() {
 		Heartbeats:     heartbeats,
 		Events:         events,
 		Settings:       settings,
+		Hosts:          hosts,
+		AgentKeys:      agentKeys,
+		MetricRules:    metricRules,
+		MetricEngine:   metricEngine,
+		Licenses:       licenses,
 		Blobs:          blobs,
 		Runner:         runner,
 		JWTSecret:      jwtSecret,

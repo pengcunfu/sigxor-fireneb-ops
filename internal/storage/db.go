@@ -39,6 +39,8 @@ func Open(path string) (*gorm.DB, error) {
 	if err := db.AutoMigrate(
 		&AdminUser{}, &App{}, &APIKey{}, &Backup{}, &PendingUpload{},
 		&Probe{}, &ProbeResult{}, &Heartbeat{}, &Event{}, &Setting{},
+		&Host{}, &AgentKey{}, &HostSnapshot{}, &HostProcess{}, &HostService{}, &MetricRule{},
+		&License{}, &LicenseAudit{},
 	); err != nil {
 		return nil, err
 	}

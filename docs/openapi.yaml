@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: databak 开放 API
+  title: 服务监控中心 开放 API
   version: 1.0.0
   description: |
     备份与探活管理平台的接入 API。

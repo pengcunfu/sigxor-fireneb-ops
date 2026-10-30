@@ -5,8 +5,8 @@
       <div class="login-brand">
         <div class="login-logo">db</div>
         <div>
-          <h1>{{ store.siteName || 'databak' }}</h1>
-          <p>备份与探活管理平台</p>
+          <h1>{{ store.siteName || '服务监控中心' }}</h1>
+          <p>数据备份 · 服务器监控 · 授权验证</p>
         </div>
       </div>
 

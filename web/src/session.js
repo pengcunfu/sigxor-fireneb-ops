@@ -14,7 +14,7 @@ function readJSON(key) {
 export const session = reactive({
   token: localStorage.getItem(TOKEN_KEY) || '',
   user: readJSON(USER_KEY),
-  siteName: 'databak',
+  siteName: '服务监控中心',
   settings: null,
   bootError: '',
 })
@@ -34,5 +34,5 @@ export function clearSession() {
 }
 
 export function setSiteName(name) {
-  session.siteName = name || 'databak'
+  session.siteName = name || '服务监控中心'
 }

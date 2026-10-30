@@ -1,4 +1,4 @@
-# databak API 文档
+# 服务监控中心 API 文档
 
 版本：v1.0 · 对应 OpenAPI 文件：[`openapi.yaml`](openapi.yaml)（运行时也可访问 `/api/openapi.yaml`）
 
@@ -49,6 +49,17 @@ API Key 在后台「应用详情 → 新建密钥」创建，**明文只显示�
 A 应用的 Key 无法读取 B 应用的备份或心跳。
 
 无法设置请求头的工具可改用查询参数 `?api_key=...`，但不推荐：URL 可能进入代理/访问日志。
+
+### 2.4 Agent 接入（`/api/v1/agent/*`）
+
+监控 agent 使用独立的密钥体系，请求头携带：
+
+```
+X-Agent-Key: agk_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+```
+
+Agent Key 在后台「服务器详情 → Agent 密钥」创建，**明文只显示一次**。`agk_` 与应用的
+`dbk_` 前缀隔离：agent key 只能调用 agent 端点，无法访问备份 API；反之亦然。
 
 ### 2.2 管理 API（`/api/*`）
 
@@ -371,6 +382,78 @@ GET /api/v1/heartbeat
 
 `status` 取值为 `ok` / `error` / `stale`；`stale` 由平台扫描写入，客户端不能直接上报。
 
+### 3.11 Agent 上报
+
+```http
+POST /api/v1/agent/report
+X-Agent-Key: agk_...
+Content-Type: application/json
+```
+
+一次请求携带主机信息与全部采样。服务端以服务端时间落库，`snapshot.ts` 仅作参考。
+
+```json
+{
+  "machineId": "a1b2c3d4-e5f6-...",        // 首次启动生成的机器指纹，必填
+  "hostname": "web-1",
+  "os": "windows", "osVersion": "11", "arch": "amd64",
+  "agentVersion": "0.1.0",
+  "publicIp": "",                           // 留空时服务端取请求来源 IP
+  "snapshot": {
+    "ts": 1769760000000,
+    "cpuUsage": 12.5, "cpuCores": 8,
+    "load1": 0.4, "load5": 0.3, "load15": 0.2,   // 仅 Linux
+    "memTotal": 17179869184, "memUsed": 8589934592, "memAvail": 8589934592, "memUsagePct": 50,
+    "swapTotal": 0, "swapUsed": 0,
+    "disks":   [{"mount":"C:\\","total":100,"used":50,"usedPct":50}],
+    "diskIO":  [{"device":"C:","readBps":1024,"writeBps":2048}],
+    "nics":    [{"name":"eth0","rxBps":1024,"txBps":2048}],
+    "netRxBps": 1024, "netTxBps": 2048,
+    "uptimeSec": 3600
+  },
+  "processes": [{"pid":100,"name":"nginx","user":"SYSTEM","cpuPercent":3,"memPercent":1.2,"memRss":10240,"state":"R","cmdline":"..."}],
+  "services":  [{"name":"nginx","description":"","activeState":"active","isActive":true,"enabled":true,"mainPid":100,"exitCode":0}]
+}
+```
+
+响应：
+
+```json
+{ "ok": true, "hostId": 1, "status": "online", "transition": "" }
+```
+
+`transition` 仅在主机从掉线恢复时为 `host_online`。连续 `offlineAfterSec` 秒（默认 120，
+主机上可调）未上报，服务端标记掉线并产生 `host_offline` 事件（走 webhook）。
+
+### 3.12 授权验证（公开端点）
+
+供桌面/客户端软件接入，无需认证，但按 IP 限流（每分钟 60 次）。
+
+```http
+POST /api/v1/licenses/verify
+Content-Type: application/json
+
+{"machine_code":"客户端机器码"}
+```
+
+| 场景 | 状态码 | 响应 |
+|---|---|---|
+| 授权有效 | 200 | `{"status":"success","message":"授权有效","valid_until":"2027-10-30","days_remaining":365}` |
+| 未知机器码 | 404 | `{"error":"未找到授权信息"}` |
+| 已禁用 | 403 | `{"error":"授权已被禁用"}` |
+| 已过期 | 403 | `{"status":"error","message":"授权已过期","valid_until":"2026-01-01"}` |
+| 绑定应用但缺 app_key | 403 | `{"error":"此授权绑定了应用，需要提供 app_key"}` |
+
+激活（机器码 + 授权码配对校验）：
+
+```http
+POST /api/v1/licenses/activate
+
+{"machine_code":"...","license_key":"..."}
+```
+
+授权绑定了应用时，请求体需额外携带 `"app_key":"dbk_..."`（该应用的 API Key）。
+
 ## 4. 管理 API（后台使用，JWT）
 
 | 方法 | 路径 | 说明 |
@@ -505,7 +588,7 @@ curl -sS -X POST "$DATABAK_URL/api/auth/login" \
 
 | Key | 默认值 | 说明 |
 |---|---|---|
-| `site_name` | `databak` | 后台标题 |
+| `site_name` | `服务监控中心` | 后台标题 |
 | `webhook_url` | 空 | 通知地址，空表示关闭 |
 | `notify_enabled` | `true` | `true` / `false` |
 | `notify_min_severity` | `warning` | `info` / `warning` / `critical` |
@@ -605,6 +688,69 @@ Content-Type: application/json
 - 浏览器直传需要给桶配置 CORS：允许站点来源、方法 `PUT`、请求头 `Content-Type`（启用加密或存储类型时再加 `x-cos-server-side-encryption`、`x-cos-storage-class`）。脚本直传不受 CORS 限制。
 - `POST /api/storage/test` 会写入并删除一个临时对象，返回 `{ok,backend,key,size,sha256}`；这是少量控制流量，不用于备份。
 
+### 4.8 服务器监控
+
+管理端点（JWT）：
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET/POST | `/api/hosts` | 列表（`status`、`q`、分页）/ 新建（返回后需再生成 agent key） |
+| GET/PATCH/DELETE | `/api/hosts/{id}` | 详情（含 `latestSnapshot`）/ 改名打标签调阈值 / 停用（历史保留） |
+| GET/POST | `/api/hosts/{id}/keys` | agent 密钥列表 / 生成（明文只返回一次，字段 `key`） |
+| DELETE | `/api/hosts/{id}/keys/{keyId}` | 吊销密钥 |
+| GET | `/api/hosts/{id}/metrics/history` | 历史曲线，`metric` ∈ `cpu_usage` `mem_usage` `load1` `load5` `load15` `net_rx_bps` `net_tx_bps` `disk_used_percent`；`from`/`to`（RFC3339）、`target`（磁盘挂载点）；降采样 ≤1000 点 |
+| GET | `/api/hosts/{id}/processes` | 进程采样（`ts` 省略取最新） |
+| GET | `/api/hosts/{id}/services` | 服务状态（`state=active|inactive` 过滤） |
+| GET | `/api/hosts/{id}/processes/names`、`/services/names` | 去重名称列表 |
+
+主机字段：`machineId`、`hostname`、`name`、`os`、`osVersion`、`arch`、`agentVersion`、
+`publicIp`、`cpuCores`、`memTotal`、`tags`、`enabled`、`status`（`online|offline|unknown`）、
+`offlineAfterSec`（≥30 或 0 跟随默认 120）、`lastReportAt`。
+
+### 4.9 指标告警规则
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET/POST | `/api/metric-rules` | 列表（含 `hostName`）/ 新建 |
+| PUT/DELETE | `/api/metric-rules/{id}` | 全量更新 / 删除 |
+
+规则字段：`name`、`hostId`（null=全部主机）、`metric`（同上表）、`target`、`operator`
+（`gt|ge|lt|le`）、`threshold`、`durationTicks`（1-120）、`severity`、`cooldownSec`、
+`notifyOnResolve`、`enabled`。连续 `durationTicks` 个周期越限产生 `metric_firing` 事件，
+恢复产生 `metric_resolved` 事件，均走 webhook。
+
+### 4.10 Agent 更新分发
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET/POST | `/api/updates` | 已分发版本列表 / 上传（multipart `file`，文件名必须为 `smon-agent-<版本>-<os>-<arch>[.exe]`） |
+| DELETE | `/api/updates/{name}` | 删除一个版本 |
+
+agent 侧（X-Agent-Key）：
+
+```http
+GET /api/v1/agent/update/check?version=&os=&arch=   # 不传 os/arch 时取请求方运行时
+→ {"available":true,"version":"1.1.0","filename":"smon-agent-1.1.0-windows-amd64.exe","size":10527232,"url":"/api/v1/agent/update/download/..."}
+
+GET /api/v1/agent/update/download/{name}            # 返回二进制流
+```
+
+版本比较按点分数字逐段进行；文件保存在服务端 `<data_dir>/updates`。
+
+### 4.11 授权管理
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET/POST | `/api/licenses` | 列表（`status=active|expiring|expired|inactive`、`q`、分页）/ 发放 |
+| POST | `/api/licenses/{id}/revoke`、`/restore` | 禁用 / 恢复 |
+| POST | `/api/licenses/{id}/extend` | 延期：`{"days":30}`（累计）或 `{"valid_until":"2027-12-31"}` |
+| DELETE | `/api/licenses/{id}` | 删除 |
+| GET | `/api/licenses/stats` | `{total,active,expiring,expired,inactive}`（expiring=30 天内） |
+| GET | `/api/license-audits` | 操作日志（`limit`，默认 200，上限 500） |
+
+发放请求：`{"machine_code":"...","name":"备注","days":365,"appId":null}`；`appId` 非空时
+verify 必须携带该应用的 `app_key`。所有写操作自动记录审计日志。
+
 ## 5. 数据与限制
 
 - 备份类型：`mysql_dump`、`postgres_dump`、`sqlite`、`archive`、`file`。
@@ -612,6 +758,8 @@ Content-Type: application/json
 - `metadata`：JSON 对象，≤16 KB。
 - 保留策略：按应用配置，定时清理元数据与对象；`0` 表示不限制。
 - 探针结果默认保留 7 天，已确认事件默认保留 90 天（可在线调整）。
+- 服务器监控：快照默认保留 7 天、进程样本 2 天、服务状态 3 天（`host_*_retention_days`，可在线调整）；上报间隔建议 ≥30 秒，进程/服务采样 ≥60 秒。
+- 授权验证端点按 IP 限流：每分钟 60 次；登录端点每分钟 300 次，且连续失败 5 次锁定 15 分钟。
 - 平台自身 SQLite 只存元数据；备份对象在 COS（生产）或本地目录（开发）。
 
 ## 6. 反向代理注意事项

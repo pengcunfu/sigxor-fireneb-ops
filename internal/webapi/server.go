@@ -16,6 +16,7 @@ import (
 
 	"databak/docs"
 	"databak/internal/blob"
+	"databak/internal/metricalert"
 	"databak/internal/probe"
 	"databak/internal/storage"
 	"databak/web"
@@ -42,6 +43,11 @@ type Config struct {
 	Heartbeats     *storage.HeartbeatStore
 	Events         *storage.EventStore
 	Settings       *storage.SettingStore
+	Hosts          *storage.HostStore
+	AgentKeys      *storage.AgentKeyStore
+	MetricRules    *storage.MetricRuleStore
+	MetricEngine   *metricalert.Engine
+	Licenses       *storage.LicenseStore
 	Blobs          BlobStore
 	Runner         *probe.Runner
 	JWTSecret      string
@@ -61,16 +67,24 @@ type Defaults struct {
 
 // Server holds the HTTP dependencies.
 type Server struct {
-	cfg       Config
-	tokens    *tokenManager
-	started   time.Time
-	indexHTML []byte
-	static    http.Handler
+	cfg        Config
+	tokens     *tokenManager
+	started    time.Time
+	indexHTML  []byte
+	static     http.Handler
+	limiter    *rateLimiter
+	loginGuard *loginGuard
 }
 
 // New builds the server. The embedded UI is read once at startup.
 func New(cfg Config) *Server {
-	s := &Server{cfg: cfg, tokens: newTokenManager(cfg.JWTSecret), started: time.Now()}
+	s := &Server{
+		cfg:        cfg,
+		tokens:     newTokenManager(cfg.JWTSecret),
+		started:    time.Now(),
+		limiter:    newRateLimiter(time.Minute, 300),
+		loginGuard: newLoginGuard(),
+	}
 	sub, err := fs.Sub(web.FS, "dist")
 	if err != nil {
 		slog.Error("webapi: embedded static files", "err", err)
@@ -99,8 +113,12 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/health", s.health)
 	mux.HandleFunc("GET /api/openapi.yaml", s.openapiDoc)
 	mux.HandleFunc("GET /api/docs/{name}", s.docFile)
-	mux.HandleFunc("POST /api/auth/login", s.login)
+	mux.HandleFunc("POST /api/auth/login", s.limit(s.limiter, s.login))
 	mux.HandleFunc("POST /api/auth/logout", s.logout)
+
+	// license verification for client software (public, rate limited harder)
+	mux.HandleFunc("POST /api/v1/licenses/verify", s.limit(newRateLimiter(time.Minute, 60), s.verifyLicense))
+	mux.HandleFunc("POST /api/v1/licenses/activate", s.limit(newRateLimiter(time.Minute, 60), s.activateLicense))
 
 	// admin session
 	mux.HandleFunc("GET /api/me", s.requireAuth(s.me))
@@ -166,6 +184,46 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/backups/{id}/download", s.requireAPIKey(s.v1DownloadBackup))
 	mux.HandleFunc("POST /api/v1/heartbeat", s.requireAPIKey(s.v1Heartbeat))
 	mux.HandleFunc("GET /api/v1/heartbeat", s.requireAPIKey(s.v1ListHeartbeats))
+
+	// agent API (X-Agent-Key) and host management
+	mux.HandleFunc("POST /api/v1/agent/report", s.requireAgentKey(s.agentReport))
+	mux.HandleFunc("GET /api/v1/agent/config", s.requireAgentKey(s.agentConfig))
+	mux.HandleFunc("GET /api/hosts", s.requireAuth(s.listHosts))
+	mux.HandleFunc("POST /api/hosts", s.requireAuth(s.createHost))
+	mux.HandleFunc("GET /api/hosts/{id}", s.requireAuth(s.getHost))
+	mux.HandleFunc("PATCH /api/hosts/{id}", s.requireAuth(s.updateHost))
+	mux.HandleFunc("DELETE /api/hosts/{id}", s.requireAuth(s.archiveHost))
+	mux.HandleFunc("GET /api/hosts/{id}/keys", s.requireAuth(s.listHostKeys))
+	mux.HandleFunc("POST /api/hosts/{id}/keys", s.requireAuth(s.createHostKey))
+	mux.HandleFunc("DELETE /api/hosts/{id}/keys/{keyId}", s.requireAuth(s.revokeHostKey))
+	mux.HandleFunc("GET /api/hosts/{id}/metrics/history", s.requireAuth(s.hostHistory))
+	mux.HandleFunc("GET /api/hosts/{id}/processes", s.requireAuth(s.hostProcesses))
+	mux.HandleFunc("GET /api/hosts/{id}/processes/names", s.requireAuth(s.hostProcessNames))
+	mux.HandleFunc("GET /api/hosts/{id}/services", s.requireAuth(s.hostServices))
+	mux.HandleFunc("GET /api/hosts/{id}/services/names", s.requireAuth(s.hostServiceNames))
+
+	// metric alert rules
+	mux.HandleFunc("GET /api/metric-rules", s.requireAuth(s.listMetricRules))
+	mux.HandleFunc("POST /api/metric-rules", s.requireAuth(s.createMetricRule))
+	mux.HandleFunc("PUT /api/metric-rules/{id}", s.requireAuth(s.updateMetricRule))
+	mux.HandleFunc("DELETE /api/metric-rules/{id}", s.requireAuth(s.deleteMetricRule))
+
+	// software licenses
+	mux.HandleFunc("GET /api/licenses", s.requireAuth(s.listLicenses))
+	mux.HandleFunc("POST /api/licenses", s.requireAuth(s.createLicense))
+	mux.HandleFunc("POST /api/licenses/{id}/revoke", s.requireAuth(s.revokeLicense))
+	mux.HandleFunc("POST /api/licenses/{id}/restore", s.requireAuth(s.restoreLicense))
+	mux.HandleFunc("POST /api/licenses/{id}/extend", s.requireAuth(s.extendLicense))
+	mux.HandleFunc("DELETE /api/licenses/{id}", s.requireAuth(s.deleteLicense))
+	mux.HandleFunc("GET /api/licenses/stats", s.requireAuth(s.licenseStats))
+	mux.HandleFunc("GET /api/license-audits", s.requireAuth(s.listLicenseAudits))
+
+	// agent update distribution
+	mux.HandleFunc("GET /api/updates", s.requireAuth(s.adminListUpdates))
+	mux.HandleFunc("POST /api/updates", s.requireAuth(s.adminUploadUpdate))
+	mux.HandleFunc("DELETE /api/updates/{name}", s.requireAuth(s.adminDeleteUpdate))
+	mux.HandleFunc("GET /api/v1/agent/update/check", s.requireAgentKey(s.agentUpdateCheck))
+	mux.HandleFunc("GET /api/v1/agent/update/download/{name}", s.requireAgentKey(s.agentUpdateDownload))
 
 	// embedded admin UI
 	mux.Handle("GET /assets/", s.static)
@@ -463,6 +521,7 @@ func eventJSON(e *storage.Event) map[string]any {
 	return map[string]any{
 		"id":           e.ID,
 		"appId":        e.AppID,
+		"hostId":       e.HostID,
 		"probeId":      e.ProbeID,
 		"kind":         e.Kind,
 		"severity":     e.Severity,
