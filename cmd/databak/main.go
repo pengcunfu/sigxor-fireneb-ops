@@ -9,6 +9,7 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -195,7 +196,7 @@ func main() {
 
 	errCh := make(chan error, 1)
 	go func() {
-		slog.Info("databak listening", "addr", cfg.Listen, "version", version, "data", cfg.DataDir)
+		slog.Info("databak listening", "addr", cfg.Listen, "url", panelURL(cfg.Listen), "version", version, "data", cfg.DataDir)
 		errCh <- srv.ListenAndServe()
 	}()
 
@@ -213,6 +214,20 @@ func main() {
 		cancel()
 	}
 	workers.Wait()
+}
+
+// panelURL turns a listen address into a URL an operator can click. Wildcard
+// hosts (":8095", "0.0.0.0:8095", "[::]:8095") are reported as localhost.
+func panelURL(addr string) string {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return "http://" + addr
+	}
+	switch host {
+	case "", "0.0.0.0", "::":
+		host = "localhost"
+	}
+	return "http://" + net.JoinHostPort(host, port)
 }
 
 func bootstrapAdmin(users *storage.AdminStore, cfg *config.Config) error {
