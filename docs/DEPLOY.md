@@ -50,6 +50,7 @@ COS 的 SecretId / SecretKey 也保存在 SQLite，请限制 `/opt/databak/data`
 3. 访问权限选 **私有读写**。
 4. 建议开启版本控制或生命周期，作为误删的第二道保险。
 5. 如需服务端加密，在后台「设置 → 备份存储」选择 AES256；存储类型也可在界面选低频/归档。
+6. 若要在后台页面用浏览器上传（而不是服务器脚本），还需配置 CORS，见 3.4。
 
 ### 3.2 最小权限子账号
 
@@ -80,8 +81,9 @@ COS 的 SecretId / SecretKey 也保存在 SQLite，请限制 `/opt/databak/data`
 }
 ```
 
-平台不需要 `ListBucket`：对象键由服务端生成，列表来自 SQLite。下载使用预签名 URL，
-签名由服务端完成，因此**不要**把桶设为公有读。
+平台不需要 `ListBucket`：对象键由服务端生成，列表来自 SQLite。上传与下载都使用预签名 URL，
+签名由服务端完成，因此**不要**把桶设为公有读。直传时 PUT 请求以子账号身份授权，
+所以 `PutObject` 仍然必须保留；`GetObject` 同时覆盖 HEAD 校验。
 
 ### 3.3 在后台配置
 
@@ -92,15 +94,15 @@ COS 的 SecretId / SecretKey 也保存在 SQLite，请限制 `/opt/databak/data`
    - 存储桶（带 APPID 后缀）
    - 地域
    - 对象前缀（默认 `databak/`）
-   - 可选：服务端加密 AES256、存储类型、预签名有效期
+   - 可选：服务端加密 AES256、存储类型、下载预签名有效期（上传直传地址固定 24 小时）
 4. 点击「保存存储配置」，再点「测试存储读写」。
-5. 成功后可上传一个小文件，确认 COS 控制台出现 `databak/<appID>/<年>/<月>/<随机>.bin`；
-   点击下载应 302 到预签名地址并成功保存。
+5. 成功后在服务器上用 `examples/_common.sh` 上传一个小文件（后台页面直传还需配置 CORS），
+   确认 COS 控制台出现 `databak/<appID>/<年>/<月>/<随机>.bin`；点击下载应 302 到预签名地址并成功保存。
 
 启动日志只会在配置就绪后显示：
 
 ```
-blob storage ready backend=cos location=https://databak-1250000000.cos.ap-guangzhou.myqcloud.com prefix=databak/
+blob storage ready backend=cos location=https://databak-1250000000.cos.ap-guangzhou.myqcloud.com prefix=databak/ direct_upload=true
 ```
 
 如果密钥暂时填错，服务不会启动失败，仍可登录后台修正；此时上传接口会返回错误。
@@ -112,8 +114,24 @@ blob storage ready backend=cos location=https://databak-1250000000.cos.ap-guangz
 | `403 SignatureDoesNotMatch` | SecretID/SecretKey 错误，或桶名未带 APPID 后缀 |
 | `403 AccessDenied` | CAM 策略 resource 的桶名/前缀不匹配 |
 | `NoSuchBucket` | region 或 bucket 名错误 |
-| 上传中断 | 反向代理 body 限制/超时；见第 5 节 |
+| 上传中断 | 反向代理 body 限制/超时（仅本地后端）；COS 直传应检查网络与 24 小时有效期 |
 | 下载 302 后失败 | 预签名过期（默认 300 秒）或客户端未跟随重定向 |
+| 浏览器直传报 CORS | 存储桶未允许本站点来源、PUT 或 Content-Type；见 3.4 |
+| 直传完成返回 400 大小不一致 | 上传被截断，或 presign 里的 `size` 与文件实际字节数不同 |
+
+### 3.4 存储桶 CORS（仅浏览器直传需要）
+
+服务器脚本直接 PUT 到 COS 不受 CORS 限制；只有后台页面里的浏览器上传需要。
+在 COS 控制台「存储桶 → 安全与访问管理 → 跨域访问 CORS」添加规则：
+
+- 来源 Origin：填平台自身地址，例如 `https://bak.example.com`（不要用 `*`）
+- 允许方法：`PUT`、`GET`、`HEAD`
+- 允许头部：`Content-Type`
+- 若启用 AES256 或存储类型，再加：`x-cos-server-side-encryption`、`x-cos-storage-class`
+- 暴露头部：`ETag`
+- 最大缓存时间：`600`
+
+如果桶只允许服务器所在网络访问，浏览器直传不可用，请改用服务器上的备份脚本。
 
 ## 4. systemd
 
@@ -173,8 +191,9 @@ server {
 }
 ```
 
-Caddy 需要相应调大请求体与超时；Cloudflare 免费套餐有 100 MB 请求体限制，
-不适合作为大备份上传入口（COS 下载是 302，不经过 Cloudflare，问题不大）。
+Caddy 需要相应调大请求体与超时。使用 COS 直传时，备份文件只经过 presign / complete
+两个小请求，不受上述请求体限制影响，Cloudflare 免费套餐的 100 MB 上传限制也不再是问题；
+本地后端仍走 multipart，需要直连或放宽代理限制。
 
 ## 6. 平台自身数据
 
@@ -188,6 +207,7 @@ sqlite3 /opt/databak/data/databak.db ".backup '/backup/databak-$(date +%F).db'"
 - 备份文件本身在 COS，不在服务器磁盘上；无需打包 `data/blobs`（local 后端除外）。
 - 建议对 COS 桶开启版本控制，并配置生命周期（例如 180 天后转归档）。
 - 如果 `data/` 有本地临时上传残留，服务启动时会清理超过 24 小时的 `.part` 文件。
+- 未确认的直传会话（预签名超过 26 小时）由后台任务自动删除，并尽力删除 COS 中对应对象；无需手工维护。
 
 ## 7. 升级
 

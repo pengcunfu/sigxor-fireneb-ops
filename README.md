@@ -6,7 +6,9 @@ SQLite 只保存元数据，备份文件写入腾讯云 COS（也支持本地目
 ```
 各服务器 / 应用
   │  备份脚本: mysqldump / pg_dump / tar / sqlite3 .backup
-  │  POST /api/v1/backups   (multipart, X-API-Key)
+  │  POST /api/v1/backups/presign (X-API-Key)  获取直传地址
+  │  PUT  预签名地址 ──────────────────────────▶ 腾讯云 COS（文件直传）
+  │  POST /api/v1/backups/complete (X-API-Key) 确认完成
   │  POST /api/v1/heartbeat (X-API-Key)
   ▼
 ┌─────────────────────────────────────────────────────────────┐
@@ -24,7 +26,7 @@ SQLite 只保存元数据，备份文件写入腾讯云 COS（也支持本地目
 ## 功能
 
 - **推送式备份**：各服务器用自己的脚本导出数据后上传；平台不保存 SSH / 数据库密码，能穿透 NAT。
-- **对象存储**：备份文件默认可写入腾讯云 COS，SQLite 只存元数据；下载走短期预签名直链，不经过 Go 进程。
+- **对象存储直传**：COS 后端下平台只签发预签名 PUT 地址并保存元数据，备份文件由应用直接写入 COS，上传和下载都不经过 Go 进程，不占服务器带宽；本地后端保留 multipart 上传用于开发调试。
 - **多应用隔离**：每个应用独立 API Key（仅存 SHA-256 哈希），只能访问自己的备份与状态。
 - **备份管理**：按应用 / 类型 / 关键词 / 日期筛选，查看 SHA-256、下载、删除；按份数 + 天数自动清理。
 - **主动探活**：HTTP（状态码）/ TCP 端口定时探测，连续失败阈值、状态迁移、手动立即检查、历史结果。
@@ -71,18 +73,29 @@ go run ./cmd/databak -config config.yaml
 
 1. 后台「应用」页新建应用（例如 `order-service`）。
 2. 应用详情页「新建密钥」，复制只显示一次的 `dbk_...`。
-3. 在服务器上执行（完整示例见 `examples/`）：
+3. 在服务器上执行（完整示例见 `examples/`，`_common.sh` 会自动区分直传与本地 multipart）：
 
 ```bash
 mysqldump --single-transaction --quick order_db | gzip > /tmp/order.sql.gz
 
-curl -fsS -X POST 'https://bak.example.com/api/v1/backups' \
-  -H "X-API-Key: $DATABAK_API_KEY" \
-  -F 'kind=mysql_dump' \
-  -F "source=$(hostname)" \
-  -F 'note=每日备份' \
-  -F 'file=@/tmp/order.sql.gz'
+# 1) 申请直传地址
+curl -fsS -X POST 'https://bak.example.com/api/v1/backups/presign' \
+  -H "X-API-Key: $DATABAK_API_KEY" -H 'Content-Type: application/json' \
+  -d "{\"filename\":\"order.sql.gz\",\"kind\":\"mysql_dump\",\"size\":$(stat -c%s /tmp/order.sql.gz),\"source\":\"$(hostname)\"}"
+
+# 2) 用返回的 url 与 headers 原样 PUT，文件直接写入 COS，不经过平台
+curl -fsS -X PUT '<返回的 url>' \
+  -H 'Content-Type: application/octet-stream' \
+  -H 'Expect:' \
+  --data-binary @/tmp/order.sql.gz
+
+# 3) 确认完成
+curl -fsS -X POST 'https://bak.example.com/api/v1/backups/complete' \
+  -H "X-API-Key: $DATABAK_API_KEY" -H 'Content-Type: application/json' \
+  -d '{"key":"<返回的 key>"}'
 ```
+
+> 使用本地后端时 `/api/v1/backups/presign` 返回 `501`，此时改用 multipart 的 `POST /api/v1/backups` 上传；COS 后端则只接受直传，避免备份流量经过平台。
 
 4. 心跳（可选，用于实例级存活）：
 
@@ -108,6 +121,8 @@ curl -fsS -X POST 'https://bak.example.com/api/v1/heartbeat' \
 - 所有存储参数（含密钥）保存在 SQLite；读取配置的接口会隐藏 SecretKey，只返回“已保存”标记。
 - SQLite（`data/databak.db`）只保存元数据；备份内容在 COS。
 - 存储桶建议**私有读写**。下载接口返回 `302` 到短期预签名 URL（默认 5 分钟），大文件不经过 Go 进程。
+- 上传同样直传：平台签发有效期 24 小时的预签名 PUT，应用把文件直接写入桶，平台只用 HEAD 校验对象存在与大小。COS 后端下 multipart 上传会被拒绝，避免占用服务器带宽。
+- 在后台页面用浏览器上传时需要给桶配置 CORS：允许站点来源、方法 `PUT`、请求头 `Content-Type`（启用加密或存储类型时再加 `x-cos-server-side-encryption`、`x-cos-storage-class`）。示例见 `docs/DEPLOY.md`。
 - 子账号只需 `PutObject / GetObject / DeleteObject` 和分片上传相关权限；最小权限策略见 `docs/DEPLOY.md`。
 - 对象键格式：`<prefix><appID>/<yyyy>/<mm>/<random>.bin`，原始文件名只存在 SQLite。
 - 可选开启服务端加密（AES256）和低频存储类型。
@@ -124,7 +139,9 @@ Base URL 即平台地址。应用侧统一使用 `X-API-Key`。
 | GET | `/api/health` | 平台健康检查（免鉴权） |
 | GET | `/api/v1/status` | 当前应用 + 探针/心跳/最近备份汇总 |
 | GET | `/api/v1/app` | 当前应用信息与保留策略 |
-| POST | `/api/v1/backups` | multipart 上传备份（`file` + `kind/source/note/metadata`） |
+| POST | `/api/v1/backups/presign` | 申请对象存储直传地址（返回 `key/url/headers`） |
+| POST | `/api/v1/backups/complete` | 确认直传完成，写入备份记录 |
+| POST | `/api/v1/backups` | multipart 上传（仅本地后端；COS 后端返回 409） |
 | GET | `/api/v1/backups` | 分页列表，支持 `kind/from/to/q` |
 | GET | `/api/v1/backups/{id}` | 备份元数据 |
 | GET | `/api/v1/backups/{id}/download` | 下载；COS 后端返回 302 预签名地址 |
@@ -157,7 +174,7 @@ Base URL 即平台地址。应用侧统一使用 `X-API-Key`。
 |---|---|
 | `listen` / `data_dir` / `db_path` | 监听地址、数据目录、SQLite 路径 |
 | `jwt_secret` | 可选覆盖；留空则首次启动生成并保存到数据库，重启不会失效 |
-| `max_upload_bytes` | 仅作首次建库的默认值；之后以后台“上传限制”为准 |
+| `max_upload_bytes` | 仅作首次建库的默认值；之后以后台“上传限制”为准。直传在 presign 时校验声明大小，complete 时校验对象实际大小 |
 | `bootstrap` | 首次启动管理员账号 |
 | `probe` / `heartbeat` / `retention` / `notify` | 首次建库的默认值；之后以后台设置为准 |
 
@@ -179,8 +196,8 @@ Base URL 即平台地址。应用侧统一使用 `X-API-Key`。
 go test ./...
 go vet ./...
 
-# 端到端冒烟（需要已启动的实例；会写入测试数据）
-python -I scripts/smoke.py
+# 端到端冒烟（需要已启动的一次性实例；会写入测试数据）
+DATABAK_BASE_URL=http://127.0.0.1:18090 DATABAK_PASSWORD=smoke-pass-123 python -I scripts/smoke.py
 
 # 浏览器 UI 冒烟（可选，需要 headless Chrome 开 9222 端口）
 node scripts/ui_smoke.mjs
@@ -212,5 +229,6 @@ scripts/                API 与 UI 冒烟测试
 - 管理后台使用 JWT；API Key 只存 SHA-256；登录密码 bcrypt（cost 12）。
 - 下载直链使用 5 分钟预签名；存储桶保持私有，不要打开公有读。
 - 备份内容未在应用层加密；敏感数据请在「设置 → 备份存储」启用 COS 服务端加密（AES256），或在脚本中自行加密。
+- 直传模式下 SHA-256 由客户端上报，平台通过 HEAD 校验对象存在与大小，但不会下载对象重新计算哈希；需要服务端强校验时请改用本地后端。
 - COS 密钥保存在 SQLite，请限制数据目录权限，并定期备份/审计数据库文件。
 - v1 不做：平台主动 SSH/数据库拉取、S3 兼容后端、断点续传、多管理员角色、Agent 二进制（使用 `examples/` 脚本即可）。

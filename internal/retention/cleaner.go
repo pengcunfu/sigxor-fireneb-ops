@@ -15,14 +15,20 @@ import (
 type Cleaner struct {
 	Apps         *storage.AppStore
 	Backups      *storage.BackupStore
+	Pending      *storage.PendingUploadStore
 	Probes       *storage.ProbeStore
 	Events       *storage.EventStore
 	Settings     *storage.SettingStore
 	Blobs        blob.Backend
 	DailyEvery   time.Duration
 	OverdueEvery time.Duration
+	PendingEvery time.Duration
 	Log          *slog.Logger
 }
+
+// pendingMaxAge is a little longer than the signed upload URL lifetime, so a
+// client that is still uploading is never swept.
+const pendingMaxAge = blob.UploadTTL + 2*time.Hour
 
 func (c *Cleaner) Run(ctx context.Context) {
 	if c.DailyEvery <= 0 {
@@ -31,13 +37,19 @@ func (c *Cleaner) Run(ctx context.Context) {
 	if c.OverdueEvery <= 0 {
 		c.OverdueEvery = time.Hour
 	}
+	if c.PendingEvery <= 0 {
+		c.PendingEvery = 30 * time.Minute
+	}
 	daily := time.NewTicker(c.DailyEvery)
 	defer daily.Stop()
 	overdue := time.NewTicker(c.OverdueEvery)
 	defer overdue.Stop()
+	pending := time.NewTicker(c.PendingEvery)
+	defer pending.Stop()
 
 	c.CleanOnce(time.Now().UTC())
 	c.CheckOverdue(time.Now().UTC())
+	c.SweepPending(time.Now().UTC())
 	for {
 		select {
 		case <-ctx.Done():
@@ -46,6 +58,8 @@ func (c *Cleaner) Run(ctx context.Context) {
 			c.CleanOnce(time.Now().UTC())
 		case <-overdue.C:
 			c.CheckOverdue(time.Now().UTC())
+		case <-pending.C:
+			c.SweepPending(time.Now().UTC())
 		}
 	}
 }
@@ -118,6 +132,41 @@ func (c *Cleaner) CleanOnce(now time.Time) {
 			c.Log.Info("retention: pruned events", "rows", n)
 		}
 	}
+}
+
+// SweepPending removes direct-upload sessions that were never completed and the
+// objects they left behind. Rows are deleted first because a session older than
+// the URL lifetime can no longer be completed.
+func (c *Cleaner) SweepPending(now time.Time) {
+	if c.Pending == nil {
+		return
+	}
+	rows, err := c.Pending.DeleteExpired(now.Add(-pendingMaxAge))
+	if err != nil {
+		c.Log.Error("pending: list expired", "err", err)
+		return
+	}
+	if len(rows) == 0 {
+		return
+	}
+	current := c.Blobs.Info().Kind
+	removed := 0
+	for _, p := range rows {
+		if p.StorageBackend != "" && p.StorageBackend != current {
+			c.Log.Warn("pending: skip object from a different backend",
+				"key", p.ObjectKey, "backend", p.StorageBackend, "current", current)
+			continue
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		err := c.Blobs.Remove(ctx, p.ObjectKey)
+		cancel()
+		if err != nil {
+			c.Log.Warn("pending: remove abandoned object", "key", p.ObjectKey, "err", err)
+			continue
+		}
+		removed++
+	}
+	c.Log.Info("pending: swept abandoned uploads", "sessions", len(rows), "objects", removed)
 }
 
 // CheckOverdue emits a warning when an app's expected backup interval is

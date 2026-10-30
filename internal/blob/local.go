@@ -2,13 +2,11 @@ package blob
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
 	"io"
 	"os"
-	"path"
 	"path/filepath"
 	"strings"
 	"time"
@@ -70,13 +68,11 @@ func (l *Local) Save(ctx context.Context, r io.Reader, appID uint, maxBytes int6
 		return Info{}, fmt.Errorf("blob: close payload: %w", err)
 	}
 
-	now := time.Now().UTC()
-	randBuf := make([]byte, 16)
-	if _, err := rand.Read(randBuf); err != nil {
+	rel, err := newObjectKey("", appID)
+	if err != nil {
 		os.Remove(tmpName)
 		return Info{}, err
 	}
-	rel := path.Join(fmt.Sprintf("%d", appID), now.Format("2006"), now.Format("01"), hex.EncodeToString(randBuf)+".bin")
 	abs, err := l.abs(rel)
 	if err != nil {
 		os.Remove(tmpName)

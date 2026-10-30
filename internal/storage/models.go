@@ -125,6 +125,24 @@ type Backup struct {
 	CreatedAt      time.Time `gorm:"index:idx_backups_app_created,priority:2"`
 }
 
+// PendingUpload records a direct-upload session. The client writes the object
+// itself; this row keeps the metadata until the client reports completion. A
+// sweeper removes rows and objects that are never completed.
+type PendingUpload struct {
+	ID             uint      `gorm:"primaryKey"`
+	AppID          uint      `gorm:"index;not null"`
+	ObjectKey      string    `gorm:"uniqueIndex;size:512;not null"`
+	StorageBackend string    `gorm:"size:16"`
+	Kind           string    `gorm:"size:32;not null"`
+	Filename       string    `gorm:"size:512;not null"`
+	Size           int64     `gorm:"not null"`
+	SHA256         string    `gorm:"size:64"`
+	Source         string    `gorm:"size:255"`
+	Note           string    `gorm:"size:1024"`
+	Metadata       string    `gorm:"type:text"`
+	CreatedAt      time.Time `gorm:"index"`
+}
+
 // Probe is an active health check owned by an app.
 type Probe struct {
 	ID                  uint   `gorm:"primaryKey"`

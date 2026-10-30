@@ -6,7 +6,7 @@ Usage:
 
 Environment:
     DATABAK_BASE_URL   default http://127.0.0.1:18090
-    DATABAK_USER       default admin
+    DATABAK_USER       default admin@fireneb.com
     DATABAK_PASSWORD   default smoke-pass-123
 
 The script creates apps, keys, backups, heartbeats and probes, so point it at
@@ -25,7 +25,7 @@ import uuid
 sys.stdout.reconfigure(encoding="utf-8")
 
 BASE = os.environ.get("DATABAK_BASE_URL", "http://127.0.0.1:18090").rstrip("/")
-USER = os.environ.get("DATABAK_USER", "admin")
+USER = os.environ.get("DATABAK_USER", "admin@fireneb.com")
 PASSWORD = os.environ.get("DATABAK_PASSWORD", "smoke-pass-123")
 SUFFIX = time.strftime("%m%d%H%M%S")
 
@@ -83,6 +83,37 @@ def multipart(fields, filename, content):
     return b"".join(chunks), f"multipart/form-data; boundary={boundary}"
 
 
+def upload_backup(token, api_key, fields, filename, content):
+    """Use direct upload on COS and multipart on the local backend."""
+    _, storage = request("GET", "/api/storage", token=token)
+    if storage.get("directUpload"):
+        payload = {
+            "filename": filename,
+            "kind": fields.get("kind", "file"),
+            "size": len(content),
+            "sha256": hashlib.sha256(content).hexdigest(),
+            "source": fields.get("source", ""),
+            "note": fields.get("note", ""),
+            "metadata": json.loads(fields["metadata"]) if fields.get("metadata") else {},
+        }
+        session = request("POST", "/api/v1/backups/presign", key=api_key, body=payload)[1]
+        req = urllib.request.Request(
+            session["url"],
+            data=content,
+            headers=session["headers"],
+            method=session["method"],
+        )
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            resp.read()
+        return request(
+            "POST", "/api/v1/backups/complete", key=api_key, body={"key": session["key"]}
+        )[1]
+    body, content_type = multipart(fields, filename, content)
+    return request(
+        "POST", "/api/v1/backups", key=api_key, body=body, headers={"Content-Type": content_type}
+    )[1]
+
+
 def main():
     resp, health = request("GET", "/api/health")
     expect(health["status"] == "ok", "health endpoint is ok")
@@ -112,7 +143,11 @@ def main():
 
     payload = ("备份内容 %s\n" % SUFFIX).encode("utf-8")
     sha = hashlib.sha256(payload).hexdigest()
-    body, content_type = multipart(
+    _, storage_info = request("GET", "/api/storage", token=token)
+    direct = bool(storage_info.get("directUpload"))
+    backup = upload_backup(
+        token,
+        api_key,
         {
             "kind": "sqlite",
             "source": "smoke-host",
@@ -122,13 +157,6 @@ def main():
         "演示备份.sql",
         payload,
     )
-    backup = request(
-        "POST",
-        "/api/v1/backups",
-        key=api_key,
-        body=body,
-        headers={"Content-Type": content_type},
-    )[1]
     expect(backup["sha256"] == sha and backup["size"] == len(payload), "uploaded checksum and size match")
     expect(backup["filename"] == "演示备份.sql", "UTF-8 filename preserved")
     backup_id = backup["id"]
@@ -143,14 +171,17 @@ def main():
     disp = resp.headers.get("Content-Disposition", "")
     expect("filename*=utf-8''" in disp.lower(), "Content-Disposition carries RFC 5987 UTF-8 filename")
 
-    resp, part = request(
-        "GET",
-        f"/api/v1/backups/{backup_id}/download",
-        key=api_key,
-        headers={"Range": "bytes=0-4"},
-        raw=True,
-    )
-    expect(resp.status == 206 and part == payload[:5], "Range request returns 206 with correct bytes")
+    if direct:
+        print("SKIP Range check on COS: the 302 redirect target decides how Range is handled")
+    else:
+        resp, part = request(
+            "GET",
+            f"/api/v1/backups/{backup_id}/download",
+            key=api_key,
+            headers={"Range": "bytes=0-4"},
+            raw=True,
+        )
+        expect(resp.status == 206 and part == payload[:5], "Range request returns 206 with correct bytes")
 
     # cross-app isolation
     app2 = request(

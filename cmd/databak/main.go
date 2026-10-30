@@ -66,6 +66,7 @@ func main() {
 	apps := storage.NewAppStore(db)
 	keys := storage.NewAPIKeyStore(db)
 	backups := storage.NewBackupStore(db)
+	pending := storage.NewPendingUploadStore(db)
 	probes := storage.NewProbeStore(db)
 	heartbeats := storage.NewHeartbeatStore(db)
 	events := storage.NewEventStore(db)
@@ -122,7 +123,8 @@ func main() {
 		slog.Warn("存储后端配置不完整，请登录后台“设置 → 备份存储”修复", "err", msg)
 	} else {
 		blobInfo := blobs.Info()
-		slog.Info("blob storage ready", "backend", blobInfo.Kind, "location", blobInfo.Location, "prefix", blobInfo.Prefix)
+		slog.Info("blob storage ready", "backend", blobInfo.Kind, "location", blobInfo.Location,
+			"prefix", blobInfo.Prefix, "direct_upload", blobInfo.DirectUpload)
 	}
 	if n, err := blobs.SweepTemp(24 * time.Hour); err != nil {
 		slog.Warn("sweep upload temp files", "err", err)
@@ -140,6 +142,7 @@ func main() {
 	cleaner := &retention.Cleaner{
 		Apps:     apps,
 		Backups:  backups,
+		Pending:  pending,
 		Probes:   probes,
 		Events:   events,
 		Settings: settings,
@@ -168,6 +171,7 @@ func main() {
 		Apps:           apps,
 		Keys:           keys,
 		Backups:        backups,
+		Pending:        pending,
 		Probes:         probes,
 		Heartbeats:     heartbeats,
 		Events:         events,

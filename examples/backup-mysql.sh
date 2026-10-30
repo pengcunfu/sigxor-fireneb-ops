@@ -34,5 +34,5 @@ mysqldump "${dump_args[@]}" "$MYSQL_DATABASE" | gzip -c > "$out"
 echo "dump: $(du -h "$out" | cut -f1)"
 
 upload_backup mysql_dump "$out" \
-  -F "note=${MYSQL_DATABASE} daily dump" \
-  -F "metadata={\"db\":\"$(json_escape "$MYSQL_DATABASE")\",\"host\":\"$(json_escape "$MYSQL_HOST")\"}"
+  "note=${MYSQL_DATABASE} daily dump" \
+  "metadata={\"db\":\"$(json_escape "$MYSQL_DATABASE")\",\"host\":\"$(json_escape "$MYSQL_HOST")\"}"

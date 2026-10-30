@@ -3,6 +3,7 @@ package blob
 import (
 	"bytes"
 	"context"
+	"errors"
 	"path/filepath"
 	"testing"
 )
@@ -56,5 +57,31 @@ func TestManagerBrokenConfigIsReported(t *testing.T) {
 	}
 	if _, err := m.Save(context.Background(), bytes.NewReader([]byte("x")), 1, 10); err == nil {
 		t.Fatal("Save should fail while misconfigured")
+	}
+}
+
+func TestManagerDirectSupport(t *testing.T) {
+	dir := t.TempDir()
+	local := NewManager(Config{Backend: "local", LocalDir: filepath.Join(dir, "blobs"), TempDir: filepath.Join(dir, "tmp")})
+	if _, err := local.Direct(); !errors.Is(err, ErrNotSupported) {
+		t.Fatalf("local Direct err = %v", err)
+	}
+	cos := NewManager(Config{
+		Backend: "cos",
+		COS: COSConfig{
+			SecretID: "ak", SecretKey: "sk", Bucket: "b-125", Region: "ap-guangzhou",
+		},
+		TempDir: filepath.Join(dir, "tmp"),
+	})
+	direct, err := cos.Direct()
+	if err != nil {
+		t.Fatalf("cos Direct: %v", err)
+	}
+	key, err := direct.NewKey(3)
+	if err != nil || key == "" {
+		t.Fatalf("NewKey = %q, %v", key, err)
+	}
+	if !cos.Info().DirectUpload {
+		t.Fatal("Info().DirectUpload = false")
 	}
 }

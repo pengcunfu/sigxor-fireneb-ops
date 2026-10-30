@@ -2,7 +2,6 @@ package blob
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -11,8 +10,8 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -30,6 +29,8 @@ type COS struct {
 	tmp          string
 	sse          string
 	storageClass string
+	secretID     string
+	secretKey    string
 }
 
 // NewCOS validates the configuration and builds a COS client.
@@ -84,6 +85,8 @@ func NewCOS(cfg COSConfig, tempDir string) (*COS, error) {
 		tmp:          tempDir,
 		sse:          strings.TrimSpace(cfg.SSE),
 		storageClass: strings.TrimSpace(cfg.StorageClass),
+		secretID:     strings.TrimSpace(cfg.SecretID),
+		secretKey:    strings.TrimSpace(cfg.SecretKey),
 	}, nil
 }
 
@@ -115,7 +118,13 @@ func (c *COS) Info() BackendInfo {
 		Prefix:            c.prefix,
 		Presigned:         true,
 		PresignTTLSeconds: int(c.presignTTL.Seconds()),
+		DirectUpload:      true,
 	}
+}
+
+// NewKey returns a fresh object key under the app's prefix.
+func (c *COS) NewKey(appID uint) (string, error) {
+	return newObjectKey(c.prefix, appID)
 }
 
 func (c *COS) Save(ctx context.Context, r io.Reader, appID uint, maxBytes int64) (Info, error) {
@@ -152,12 +161,10 @@ func (c *COS) Save(ctx context.Context, r io.Reader, appID uint, maxBytes int64)
 	}
 	defer os.Remove(tmpName)
 
-	now := time.Now().UTC()
-	randBuf := make([]byte, 16)
-	if _, err := rand.Read(randBuf); err != nil {
+	key, err := newObjectKey(c.prefix, appID)
+	if err != nil {
 		return Info{}, err
 	}
-	key := path.Join(c.prefix, fmt.Sprintf("%d", appID), now.Format("2006"), now.Format("01"), hex.EncodeToString(randBuf)+".bin")
 
 	opt := &cos.ObjectPutOptions{
 		ObjectPutHeaderOptions: &cos.ObjectPutHeaderOptions{
@@ -193,6 +200,60 @@ func (c *COS) PresignGet(ctx context.Context, key, filename string, ttl time.Dur
 		return "", fmt.Errorf("blob: presign COS URL: %w", err)
 	}
 	return u.String(), nil
+}
+
+// PresignPut returns a signed PUT URL for one server-generated key. The
+// signature covers Content-Type and, when configured, SSE / storage class, so
+// the client must send exactly the returned headers.
+func (c *COS) PresignPut(ctx context.Context, key string, ttl time.Duration) (PresignedUpload, error) {
+	if ttl <= 0 {
+		ttl = UploadTTL
+	}
+	h := http.Header{}
+	h.Set("Content-Type", "application/octet-stream")
+	if c.sse != "" {
+		h.Set("x-cos-server-side-encryption", c.sse)
+	}
+	if c.storageClass != "" {
+		h.Set("x-cos-storage-class", c.storageClass)
+	}
+	u, err := c.client.Object.GetPresignedURL(ctx, http.MethodPut, key, c.secretID, c.secretKey, ttl,
+		&cos.PresignedURLOptions{Header: &h})
+	if err != nil {
+		return PresignedUpload{}, fmt.Errorf("blob: presign COS upload: %w", err)
+	}
+	// HTTP header names are case-insensitive; lowercase them so shell clients
+	// can reuse the keys verbatim with curl -H.
+	headers := make(map[string]string, len(h))
+	for k, values := range h {
+		headers[strings.ToLower(k)] = strings.Join(values, ", ")
+	}
+	return PresignedUpload{
+		Method:    http.MethodPut,
+		URL:       u.String(),
+		Headers:   headers,
+		ExpiresAt: time.Now().Add(ttl).UTC(),
+	}, nil
+}
+
+// Stat checks that a client upload exists and returns its size without
+// downloading the payload.
+func (c *COS) Stat(ctx context.Context, key string) (ObjectInfo, error) {
+	resp, err := c.client.Object.Head(ctx, key, nil)
+	if err != nil {
+		if cos.IsNotFoundError(err) {
+			return ObjectInfo{}, ErrObjectNotFound
+		}
+		return ObjectInfo{}, fmt.Errorf("blob: stat COS object: %w", err)
+	}
+	var size int64
+	if v := resp.Header.Get("Content-Length"); v != "" {
+		size, _ = strconv.ParseInt(v, 10, 64)
+	}
+	return ObjectInfo{
+		Size: size,
+		ETag: strings.Trim(resp.Header.Get("ETag"), `"`),
+	}, nil
 }
 
 func (c *COS) Remove(ctx context.Context, key string) error {

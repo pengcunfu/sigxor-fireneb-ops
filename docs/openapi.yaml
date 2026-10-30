@@ -7,7 +7,7 @@ info:
 
     - 应用接入使用 `X-API-Key`（每个应用一把，只能访问自己的数据）。
     - 管理后台使用 `POST /api/auth/login` 获取的 JWT；完整管理端点见 docs/API.md。
-    - 备份文件存放在腾讯云 COS 时，下载接口返回 302 到短期预签名 URL，客户端需要跟随重定向。
+    - 备份文件存放在腾讯云 COS 时，上传走 presign + complete 直传（文件不经过平台），下载接口返回 302 到短期预签名 URL，客户端需要跟随重定向。
 servers:
   - url: http://localhost:8095
     description: 本地开发
@@ -180,6 +180,123 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '413':
           description: 超过大小限制
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/backups/presign:
+    post:
+      tags: [备份]
+      operationId: presignBackupUpload
+      summary: 申请对象存储直传地址
+      description: |
+        COS 后端使用：平台生成对象键并返回预签名 PUT 地址，客户端把文件直接写入
+        对象存储，备份流量不经过平台。地址默认 24 小时有效。
+        本地后端不支持直传，返回 501。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [size]
+              properties:
+                filename:
+                  type: string
+                  maxLength: 180
+                kind:
+                  $ref: '#/components/schemas/BackupKind'
+                size:
+                  type: integer
+                  format: int64
+                  minimum: 1
+                  description: 文件字节数
+                sha256:
+                  type: string
+                  pattern: '^[0-9a-fA-F]{64}$'
+                  description: 客户端计算的 SHA-256；平台直传模式下不做服务端复算
+                source:
+                  type: string
+                  maxLength: 255
+                note:
+                  type: string
+                  maxLength: 1024
+                metadata:
+                  type: object
+                  additionalProperties: true
+      responses:
+        '200':
+          description: 预签名上传地址与必须原样发送的请求头
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PresignResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          description: 声明大小超过 max_upload_bytes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '501':
+          description: 当前存储后端不支持直传（本地后端）
+  /api/v1/backups/complete:
+    post:
+      tags: [备份]
+      operationId: completeBackupUpload
+      summary: 确认直传完成
+      description: |
+        平台对对象发起 HEAD 请求，校验存在、大小与限制后写入备份记录。
+        整个过程不下载对象内容。超过 24 小时未确认的会话会被清理。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [key]
+              properties:
+                key:
+                  type: string
+                  description: presign 返回的对象键
+      responses:
+        '201':
+          description: 备份已登记
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Backup'
+        '400':
+          description: 对象尚未上传，或实际大小与声明不一致
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: 上传会话不存在或已过期
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 存储配置已切换到不支持直传的后端
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: 对象超过 max_upload_bytes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: 读取对象信息失败
           content:
             application/json:
               schema:
@@ -361,6 +478,7 @@ components:
         filename: { type: string, example: order-2026-10-30.sql.gz }
         size: { type: integer, format: int64 }
         sha256: { type: string }
+        storageBackend: { type: string, example: cos }
         source: { type: string }
         note: { type: string }
         metadata:
@@ -369,6 +487,28 @@ components:
         createdAt: { type: string, format: date-time }
         downloadUrl: { type: string, example: /api/backups/42/download }
         apiDownloadUrl: { type: string, example: /api/v1/backups/42/download }
+    PresignResponse:
+      type: object
+      properties:
+        key:
+          type: string
+          example: databak/1/2026/10/6f1c8a2b.bin
+        method:
+          type: string
+          example: PUT
+        url:
+          type: string
+          description: 预签名 PUT 地址，包含签名，不要记录到公开日志
+        headers:
+          type: object
+          description: 必须原样发送的请求头（参与签名）
+          additionalProperties: { type: string }
+        expiresAt:
+          type: string
+          format: date-time
+        uploadTtlSeconds:
+          type: integer
+          example: 86400
     BackupPage:
       type: object
       properties:

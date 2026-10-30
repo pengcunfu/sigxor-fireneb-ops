@@ -27,9 +27,11 @@
 | 400 | 参数或 JSON 非法 |
 | 401 | 未认证、API Key 无效/吊销、应用已停用 |
 | 404 | 资源不存在，或不属于当前应用 |
-| 409 | Slug 重复，或探针状态被并发更新 |
+| 409 | Slug 重复、探针状态被并发更新、COS 后端收到 multipart 上传、存储位置切换被拒绝 |
 | 413 | 上传超过 `max_upload_bytes` |
 | 500 | 服务端错误 |
+| 501 | 当前存储后端不支持该操作（本地后端请求直传） |
+| 502 | 对象存储返回错误（签名、HEAD 或网络失败） |
 
 ## 2. 认证
 
@@ -108,6 +110,75 @@ GET /api/v1/app
 
 ### 3.4 上传备份
 
+COS 后端使用两阶段直传：平台签发预签名 PUT 地址，接入方把文件直接写入 COS，**备份流量不经过平台**。本地后端保留 multipart 上传用于开发调试。
+
+#### 3.4.1 直传：申请上传地址
+
+```http
+POST /api/v1/backups/presign
+Content-Type: application/json
+X-API-Key: dbk_...
+```
+
+| 字段 | 必填 | 说明 |
+|---|---|---|
+| `filename` | 否 | 原始文件名，最多 180 字符；缺省为 `backup.bin` |
+| `kind` | 否 | `mysql_dump` / `postgres_dump` / `sqlite` / `archive` / `file`，默认 `file` |
+| `size` | 是 | 文件字节数，必须大于 0，且不超过 `max_upload_bytes` |
+| `sha256` | 否 | 64 位十六进制 SHA-256，由客户端上报 |
+| `source` | 否 | 来源主机/实例，最多 255 字符 |
+| `note` | 否 | 备注，最多 1024 字符 |
+| `metadata` | 否 | JSON 对象，最多 16 KB，例如 `{"db":"order","env":"prod"}` |
+
+响应 `200`：
+
+```json
+{
+  "key": "databak/1/2026/10/6f1c....bin",
+  "method": "PUT",
+  "url": "https://databak-1250000000.cos.ap-guangzhou.myqcloud.com/...q-signature...",
+  "headers": {
+    "content-type": "application/octet-stream",
+    "x-cos-server-side-encryption": "AES256"
+  },
+  "expiresAt": "2026-10-31T02:00:20Z",
+  "uploadTtlSeconds": 86400
+}
+```
+
+- 地址有效期 24 小时，适合低带宽链路上的大文件。
+- 单次直传上限取 `max_upload_bytes` 与 5 GiB 中的较小值：COS 简单上传（预签名 PUT）最大 5 GiB，更大的文件需要分片上传，当前不支持。
+- 把 `url` 与 `headers` **原样**用于 PUT；请求头参与签名，缺少或改动会被 COS 拒绝。
+- 对象键由平台生成，接入方不能指定。
+
+本地后端会返回 `501`，请改用 3.4.3 的 multipart 上传。
+
+#### 3.4.2 直传：确认完成
+
+```http
+POST /api/v1/backups/complete
+Content-Type: application/json
+X-API-Key: dbk_...
+```
+
+```json
+{ "key": "databak/1/2026/10/6f1c....bin" }
+```
+
+平台对该对象发起 HEAD 请求，校验它存在、实际大小等于 `size`、且不超过上传上限，然后写入备份记录并返回 `201`（字段与 3.4.3 的响应相同）。整个过程不下载对象内容。
+
+| 情况 | 结果 |
+|---|---|
+| 会话不存在 / 已过期 / 不属于当前应用 | `404` |
+| 对象尚未上传 | `400` |
+| 实际大小与声明不一致 | `400`，并尝试删除该对象 |
+| 超过上传上限 | `413`，并尝试删除该对象 |
+| 存储配置已切换到本地后端 | `409` |
+
+> 直传模式下平台无法重新计算 SHA-256（那需要下载整个对象）；`sha256` 按客户端上报记录，平台只强校验对象存在与大小。预签名地址 24 小时有效；创建超过 26 小时仍未确认的会话和对象会被后台任务清理。
+
+#### 3.4.3 multipart 上传（仅本地后端）
+
 ```http
 POST /api/v1/backups
 Content-Type: multipart/form-data
@@ -117,13 +188,14 @@ X-API-Key: dbk_...
 | 字段 | 必填 | 说明 |
 |---|---|---|
 | `file` | 是 | 备份文件本体；文件名会保存为 `filename` |
-| `kind` | 否 | `mysql_dump` / `postgres_dump` / `sqlite` / `archive` / `file`，默认 `file` |
+| `kind` | 否 | 同上，默认 `file` |
 | `source` | 否 | 来源主机/实例，最多 255 字符 |
 | `note` | 否 | 备注，最多 1024 字符 |
-| `metadata` | 否 | JSON 对象字符串，最多 16 KB，例如 `{"db":"order","env":"prod"}` |
+| `metadata` | 否 | JSON 对象字符串，最多 16 KB |
 
-文件按流写入（本地后端写临时文件后原子移动；COS 后端上传对象），同时计算 SHA-256，不会整体读入内存。
-大小上限由服务端 `max_upload_bytes` 决定（默认 2 GiB），超限返回 `413`。字段顺序任意。
+文件按流写入本地磁盘，同时计算 SHA-256，不会整体读入内存。大小上限由 `max_upload_bytes` 决定（默认 2 GiB），超限返回 `413`。字段顺序任意。
+
+> COS 后端会拒绝该接口并返回 `409`：请使用直传，避免备份占用服务器带宽。
 
 响应 `201`：
 
@@ -144,7 +216,9 @@ X-API-Key: dbk_...
 }
 ```
 
-示例：
+COS 直传的完整 shell 实现（解析 presign 响应、原样发送签名头、调用 complete）见 [`../examples/_common.sh`](../examples/_common.sh)，`upload_backup` 会自动选择直传或本地 multipart。
+
+本地后端 multipart 示例：
 
 ```bash
 # MySQL
@@ -312,7 +386,9 @@ GET /api/v1/heartbeat
 | GET | `/api/apps/{id}/probes` | 该应用的探针 |
 | GET | `/api/apps/{id}/backups` | 该应用的备份 |
 | GET | `/api/backups` | 跨应用筛选（`appId/kind/q/from/to`） |
-| POST | `/api/backups?appId=N` | 后台上传（multipart，字段同 3.4） |
+| POST | `/api/backups?appId=N` | 后台上传（multipart，仅本地后端） |
+| POST | `/api/backups/presign?appId=N` | 后台直传：申请上传地址（字段同 3.4.1） |
+| POST | `/api/backups/complete?appId=N` | 后台直传：确认完成 |
 | GET/DELETE | `/api/backups/{id}` | 详情 / 删除 |
 | GET | `/api/backups/{id}/download` | 下载（Bearer 或 Cookie） |
 | GET/POST | `/api/probes` | 探针列表 / 新建 |
@@ -488,7 +564,8 @@ Authorization: Bearer <JWT>
     "location": "https://databak-1250000000.cos.ap-guangzhou.myqcloud.com",
     "prefix": "databak/",
     "presigned": true,
-    "presignTtlSeconds": 300
+    "presignTtlSeconds": 300,
+    "directUpload": true
   },
   "error": ""
 }
@@ -519,9 +596,11 @@ Content-Type: application/json
 
 - 保存会校验配置并立即切换后端（`blob storage` 无需重启）。
 - `backend` 为 `local` 时需要 `localDir`（留空使用 `<data_dir>/blobs`）。
-- COS 需要 `bucket` / `region` / `secretId` / `secretKey`；`presignTtlSeconds` 范围 30..3600。
-- 已有备份时，修改后端 / 桶 / 地域 / endpoint / 前缀会返回 `409`，避免旧备份无法下载；仅改密钥、SSE、存储类型、预签名有效期允许。
-- `POST /api/storage/test` 会写入并删除一个临时对象，返回 `{ok,backend,key,size,sha256}`。
+- COS 需要 `bucket` / `region` / `secretId` / `secretKey`；`presignTtlSeconds` 只控制下载地址，范围 30..3600。上传直传地址固定 24 小时。
+- 已有备份或进行中的直传时，修改后端 / 桶 / 地域 / endpoint / 前缀会返回 `409`，避免旧备份无法下载、直传对象落错桶；仅改密钥、SSE、存储类型、预签名有效期允许。
+- `info.directUpload` 为 `true` 表示当前后端支持直传（COS）。此时开放 API 与后台都应走 `presign` + `complete`；multipart 上传返回 `409`。
+- 浏览器直传需要给桶配置 CORS：允许站点来源、方法 `PUT`、请求头 `Content-Type`（启用加密或存储类型时再加 `x-cos-server-side-encryption`、`x-cos-storage-class`）。脚本直传不受 CORS 限制。
+- `POST /api/storage/test` 会写入并删除一个临时对象，返回 `{ok,backend,key,size,sha256}`；这是少量控制流量，不用于备份。
 
 ## 5. 数据与限制
 
@@ -534,7 +613,7 @@ Content-Type: application/json
 
 ## 6. 反向代理注意事项
 
-大文件上传/下载需要放大代理限制：
+本地后端的大文件上传/下载需要放大代理限制：
 
 ```nginx
 client_max_body_size 0;
@@ -543,4 +622,4 @@ proxy_read_timeout 3600;
 proxy_send_timeout 3600;
 ```
 
-COS 后端下载是 302 到对象存储，不占用 Go 进程带宽；本地后端会占用。
+COS 后端的上传与下载都是直连对象存储，不经过 Go 进程，也不受上面的代理请求体限制约束；只有本地后端会占用平台带宽。

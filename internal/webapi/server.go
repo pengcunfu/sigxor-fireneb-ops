@@ -21,6 +21,15 @@ import (
 	"databak/web"
 )
 
+// BlobStore is the storage surface the API depends on. *blob.Manager
+// implements it; tests can substitute a fake direct-upload backend.
+type BlobStore interface {
+	blob.Backend
+	Direct() (blob.DirectBackend, error)
+	Error() string
+	Reload(blob.Config) error
+}
+
 // Config wires the API to storage and background services.
 type Config struct {
 	Version        string
@@ -28,11 +37,12 @@ type Config struct {
 	Apps           *storage.AppStore
 	Keys           *storage.APIKeyStore
 	Backups        *storage.BackupStore
+	Pending        *storage.PendingUploadStore
 	Probes         *storage.ProbeStore
 	Heartbeats     *storage.HeartbeatStore
 	Events         *storage.EventStore
 	Settings       *storage.SettingStore
-	Blobs          *blob.Manager
+	Blobs          BlobStore
 	Runner         *probe.Runner
 	JWTSecret      string
 	MaxUploadBytes int64
@@ -112,6 +122,8 @@ func (s *Server) Handler() http.Handler {
 	// backups
 	mux.HandleFunc("GET /api/backups", s.requireAuth(s.listBackups))
 	mux.HandleFunc("POST /api/backups", s.requireAuth(s.adminUpload))
+	mux.HandleFunc("POST /api/backups/presign", s.requireAuth(s.adminPresign))
+	mux.HandleFunc("POST /api/backups/complete", s.requireAuth(s.adminComplete))
 	mux.HandleFunc("GET /api/backups/{id}", s.requireAuth(s.getBackup))
 	mux.HandleFunc("DELETE /api/backups/{id}", s.requireAuth(s.deleteBackup))
 	mux.HandleFunc("GET /api/backups/{id}/download", s.requireAuthOrCookie(s.downloadBackup))
@@ -145,6 +157,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/status", s.requireAPIKey(s.v1Status))
 	mux.HandleFunc("GET /api/v1/app", s.requireAPIKey(s.v1App))
 	mux.HandleFunc("POST /api/v1/backups", s.requireAPIKey(s.v1Upload))
+	mux.HandleFunc("POST /api/v1/backups/presign", s.requireAPIKey(s.v1Presign))
+	mux.HandleFunc("POST /api/v1/backups/complete", s.requireAPIKey(s.v1Complete))
 	mux.HandleFunc("GET /api/v1/backups", s.requireAPIKey(s.v1ListBackups))
 	mux.HandleFunc("GET /api/v1/backups/{id}", s.requireAPIKey(s.v1GetBackup))
 	mux.HandleFunc("DELETE /api/v1/backups/{id}", s.requireAPIKey(s.v1DeleteBackup))

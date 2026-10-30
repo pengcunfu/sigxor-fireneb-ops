@@ -78,6 +78,20 @@ func (m *Manager) Config() Config {
 	return m.cfg
 }
 
+// Direct returns the active backend as a DirectBackend. Backends that cannot
+// sign upload URLs (local) report ErrNotSupported.
+func (m *Manager) Direct() (DirectBackend, error) {
+	b, err := m.active()
+	if err != nil {
+		return nil, err
+	}
+	d, ok := b.(DirectBackend)
+	if !ok {
+		return nil, ErrNotSupported
+	}
+	return d, nil
+}
+
 func (m *Manager) Info() BackendInfo {
 	if b, err := m.active(); err == nil {
 		return b.Info()

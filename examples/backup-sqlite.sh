@@ -21,5 +21,5 @@ gzip -c "$snapshot" > "$out"
 echo "snapshot: $(du -h "$out" | cut -f1)"
 
 upload_backup sqlite "$out" \
-  -F "note=${SQLITE_DB}" \
-  -F "metadata={\"path\":\"$(json_escape "$SQLITE_DB")\"}"
+  "note=${SQLITE_DB}" \
+  "metadata={\"path\":\"$(json_escape "$SQLITE_DB")\"}"

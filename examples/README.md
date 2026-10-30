@@ -8,6 +8,17 @@ export DATABAK_URL="https://bak.example.com"
 export DATABAK_API_KEY="dbk_..."     # 后台应用详情页创建，只显示一次
 ```
 
+## 上传方式
+
+`_common.sh` 的 `upload_backup` 会先请求 `/api/v1/backups/presign`：
+
+- 平台使用 **腾讯云 COS**：返回预签名 PUT 地址，脚本把文件直接写入 COS，再由
+  `/api/v1/backups/complete` 确认。**备份流量不经过 databak 服务器**，适合低带宽服务器。
+- 平台使用**本地后端**：`presign` 返回 `501`，脚本自动回退到 multipart 上传。
+
+脚本只依赖 `bash`、`curl` 和 `sha256sum`（macOS 用 `shasum`）。直传模式下 SHA-256
+由脚本计算后上报，平台通过 HEAD 校验对象大小。
+
 ## 脚本
 
 | 脚本 | 用途 | 必填环境变量 |

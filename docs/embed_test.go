@@ -18,7 +18,10 @@ func TestOpenAPIDocumentParses(t *testing.T) {
 	if !ok || len(paths) == 0 {
 		t.Fatalf("paths missing or empty")
 	}
-	for _, want := range []string{"/api/v1/backups", "/api/v1/heartbeat", "/api/health"} {
+	for _, want := range []string{
+		"/api/v1/backups", "/api/v1/backups/presign", "/api/v1/backups/complete",
+		"/api/v1/heartbeat", "/api/health",
+	} {
 		if _, ok := paths[want]; !ok {
 			t.Fatalf("missing path %s", want)
 		}

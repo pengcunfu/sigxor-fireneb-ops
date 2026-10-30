@@ -26,5 +26,5 @@ tar "${tar_args[@]}" -czf "$out" -C "$parent" "$base"
 echo "archive: $(du -h "$out" | cut -f1)"
 
 upload_backup archive "$out" \
-  -F "note=${BACKUP_PATH}" \
-  -F "metadata={\"path\":\"$(json_escape "$BACKUP_PATH")\"}"
+  "note=${BACKUP_PATH}" \
+  "metadata={\"path\":\"$(json_escape "$BACKUP_PATH")\"}"

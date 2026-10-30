@@ -57,8 +57,13 @@ func (s *Server) updateStorageConfig(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusInternalServerError, "读取备份数量失败")
 			return
 		}
-		if n > 0 {
-			writeError(w, http.StatusConflict, "已有备份，暂不支持直接切换存储位置；请先迁移或清空备份，仅更换密钥/加密/存储类型不受影响")
+		pending, err := s.cfg.Pending.Count()
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "读取上传会话数量失败")
+			return
+		}
+		if n > 0 || pending > 0 {
+			writeError(w, http.StatusConflict, "已有备份或进行中的直传，暂不支持直接切换存储位置；请先迁移或清空备份，仅更换密钥/加密/存储类型不受影响")
 			return
 		}
 	}

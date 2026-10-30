@@ -47,6 +47,15 @@ func (s *Server) v1Upload(w http.ResponseWriter, r *http.Request) {
 	s.ingestBackup(w, r, currentApp(r))
 }
 
+func (s *Server) v1Presign(w http.ResponseWriter, r *http.Request) {
+	s.presignBackup(w, r, currentApp(r))
+}
+
+func (s *Server) v1Complete(w http.ResponseWriter, r *http.Request) {
+	app := currentApp(r)
+	s.completeBackup(w, r, &app.ID)
+}
+
 func (s *Server) v1ListBackups(w http.ResponseWriter, r *http.Request) {
 	app := currentApp(r)
 	s.listBackupsFor(w, r, &app.ID)

@@ -82,3 +82,74 @@ func TestCOSCustomEndpoint(t *testing.T) {
 		t.Fatalf("prefix = %q", c.Info().Prefix)
 	}
 }
+
+func TestCOSNewKey(t *testing.T) {
+	c := testCOS(t)
+	key, err := c.NewKey(7)
+	if err != nil {
+		t.Fatalf("NewKey: %v", err)
+	}
+	if !strings.HasPrefix(key, "databak/7/") || !strings.HasSuffix(key, ".bin") {
+		t.Fatalf("key = %q", key)
+	}
+	other, _ := c.NewKey(7)
+	if key == other {
+		t.Fatal("NewKey returned a duplicate key")
+	}
+}
+
+func TestCOSPresignPut(t *testing.T) {
+	c := testCOS(t)
+	key := "databak/1/2026/10/abc.bin"
+	up, err := c.PresignPut(context.Background(), key, time.Hour)
+	if err != nil {
+		t.Fatalf("PresignPut: %v", err)
+	}
+	if up.Method != "PUT" {
+		t.Fatalf("method = %q", up.Method)
+	}
+	for _, want := range []string{
+		"databak-1250000000.cos.ap-guangzhou.myqcloud.com",
+		"q-sign-algorithm=sha1",
+		"q-header-list=",
+		"content-type",
+	} {
+		if !strings.Contains(up.URL, want) {
+			t.Fatalf("presigned URL missing %q:\n%s", want, up.URL)
+		}
+	}
+	if up.Headers["content-type"] != "application/octet-stream" {
+		t.Fatalf("headers = %+v", up.Headers)
+	}
+	if up.ExpiresAt.Before(time.Now()) {
+		t.Fatalf("expiresAt = %v", up.ExpiresAt)
+	}
+	if !c.Info().DirectUpload {
+		t.Fatal("Info().DirectUpload = false")
+	}
+}
+
+func TestCOSPresignPutSignsSSEAndStorageClass(t *testing.T) {
+	c, err := NewCOS(COSConfig{
+		SecretID: "ak", SecretKey: "sk", Bucket: "b-125", Region: "ap-guangzhou",
+		SSE: "AES256", StorageClass: "STANDARD_IA",
+	}, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	up, err := c.PresignPut(context.Background(), "b/1/2026/10/x.bin", time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if up.Headers["x-cos-server-side-encryption"] != "AES256" {
+		t.Fatalf("headers = %+v", up.Headers)
+	}
+	if up.Headers["x-cos-storage-class"] != "STANDARD_IA" {
+		t.Fatalf("headers = %+v", up.Headers)
+	}
+	for _, want := range []string{"x-cos-server-side-encryption", "x-cos-storage-class"} {
+		if !strings.Contains(up.URL, want) {
+			t.Fatalf("presigned URL does not sign %q:\n%s", want, up.URL)
+		}
+	}
+}

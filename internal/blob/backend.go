@@ -5,12 +5,21 @@ package blob
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
+	"path"
+	"strconv"
 	"strings"
 	"time"
 )
+
+// UploadTTL is how long a direct-upload URL stays usable. Backup dumps can be
+// several gigabytes and production links are often slow, so this is generous;
+// the pending-upload sweeper removes objects that are never completed.
+const UploadTTL = 24 * time.Hour
 
 // Info describes a stored payload.
 type Info struct {
@@ -26,13 +35,39 @@ type BackendInfo struct {
 	Prefix            string `json:"prefix,omitempty"`
 	Presigned         bool   `json:"presigned"`
 	PresignTTLSeconds int    `json:"presignTtlSeconds,omitempty"`
+	DirectUpload      bool   `json:"directUpload"`
+}
+
+// PresignedUpload describes a client-side upload: the client sends the bytes
+// straight to the storage provider, so payload traffic never touches databak.
+type PresignedUpload struct {
+	Method    string            `json:"method"`
+	URL       string            `json:"url"`
+	Headers   map[string]string `json:"headers"`
+	ExpiresAt time.Time         `json:"expiresAt"`
+}
+
+// ObjectInfo is a metadata-only lookup (no payload transfer).
+type ObjectInfo struct {
+	Size int64
+	ETag string
 }
 
 var (
-	ErrTooLarge     = errors.New("payload exceeds size limit")
-	ErrInvalidPath  = errors.New("invalid storage path")
-	ErrNotSupported = errors.New("operation not supported by backend")
+	ErrTooLarge       = errors.New("payload exceeds size limit")
+	ErrInvalidPath    = errors.New("invalid storage path")
+	ErrNotSupported   = errors.New("operation not supported by backend")
+	ErrObjectNotFound = errors.New("object not found")
 )
+
+// DirectBackend is implemented by backends that can hand the client a signed
+// upload URL. databak generates the object key, the client writes the bytes,
+// and databak only records metadata after a HEAD confirms the object exists.
+type DirectBackend interface {
+	NewKey(appID uint) (string, error)
+	PresignPut(ctx context.Context, key string, ttl time.Duration) (PresignedUpload, error)
+	Stat(ctx context.Context, key string) (ObjectInfo, error)
+}
 
 // Backend stores opaque payloads.
 type Backend interface {
@@ -81,6 +116,21 @@ func New(cfg Config) (Backend, error) {
 	default:
 		return nil, fmt.Errorf("unknown storage backend %q", cfg.Backend)
 	}
+}
+
+// newObjectKey builds <prefix><appID>/<yyyy>/<mm>/<random>.bin. Keys are
+// server-generated so clients cannot choose their own storage path.
+func newObjectKey(prefix string, appID uint) (string, error) {
+	buf := make([]byte, 16)
+	if _, err := rand.Read(buf); err != nil {
+		return "", err
+	}
+	now := time.Now().UTC()
+	return path.Join(prefix,
+		strconv.FormatUint(uint64(appID), 10),
+		now.Format("2006"), now.Format("01"),
+		hex.EncodeToString(buf)+".bin",
+	), nil
 }
 
 func normalizePrefix(prefix string) string {

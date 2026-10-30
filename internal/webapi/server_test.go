@@ -29,13 +29,6 @@ type harness struct {
 func newHarness(t *testing.T) *harness {
 	t.Helper()
 	dir := t.TempDir()
-	db, err := storage.Open(filepath.Join(dir, "test.db"))
-	if err != nil {
-		t.Fatalf("open db: %v", err)
-	}
-	sqlDB, _ := db.DB()
-	t.Cleanup(func() { sqlDB.Close() })
-
 	manager := blob.NewManager(blob.Config{
 		Backend:  "local",
 		LocalDir: filepath.Join(dir, "blobs"),
@@ -44,17 +37,33 @@ func newHarness(t *testing.T) *harness {
 	if msg := manager.Error(); msg != "" {
 		t.Fatalf("storage manager: %s", msg)
 	}
+	return newHarnessWith(t, manager)
+}
+
+// newHarnessWith lets a test swap the storage backend while keeping the real
+// SQLite stores.
+func newHarnessWith(t *testing.T, blobs webapi.BlobStore) *harness {
+	t.Helper()
+	dir := t.TempDir()
+	db, err := storage.Open(filepath.Join(dir, "test.db"))
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	sqlDB, _ := db.DB()
+	t.Cleanup(func() { sqlDB.Close() })
+
 	cfg := webapi.Config{
 		Version:        "test",
 		Users:          storage.NewAdminStore(db),
 		Apps:           storage.NewAppStore(db),
 		Keys:           storage.NewAPIKeyStore(db),
 		Backups:        storage.NewBackupStore(db),
+		Pending:        storage.NewPendingUploadStore(db),
 		Probes:         storage.NewProbeStore(db),
 		Heartbeats:     storage.NewHeartbeatStore(db),
 		Events:         storage.NewEventStore(db),
 		Settings:       storage.NewSettingStore(db),
-		Blobs:          manager,
+		Blobs:          blobs,
 		Runner:         probe.NewRunner(storage.NewProbeStore(db), 2, 1, slog.Default()),
 		JWTSecret:      "test-secret",
 		MaxUploadBytes: 1 << 20,
@@ -471,4 +480,32 @@ func itoa(n uint) string {
 		n /= 10
 	}
 	return string(buf[i:])
+}
+
+func TestPresignRequiresDirectCapableBackend(t *testing.T) {
+	h := newHarness(t)
+	token := h.login()
+	appID := h.createApp(token, "direct-app")
+	key := h.createKey(token, appID)
+
+	status, info := h.do("GET", "/api/storage", token, nil)
+	if status != http.StatusOK || info["directUpload"] != false {
+		t.Fatalf("storage info = %d %v", status, info)
+	}
+
+	status, body := h.do("POST", "/api/v1/backups/presign", key, map[string]any{
+		"filename": "order.sql.gz", "kind": "mysql_dump", "size": 1024,
+	})
+	if status != http.StatusNotImplemented {
+		t.Fatalf("presign on local = %d %v", status, body)
+	}
+
+	status, _ = h.do("POST", "/api/v1/backups/complete", key, map[string]any{"key": "nope"})
+	if status != http.StatusNotFound {
+		t.Fatalf("complete unknown session = %d", status)
+	}
+
+	if status, _ := h.do("POST", "/api/backups/presign", token, map[string]any{"size": 1}); status != http.StatusBadRequest {
+		t.Fatalf("admin presign without appId = %d", status)
+	}
 }

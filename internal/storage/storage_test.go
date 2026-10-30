@@ -250,3 +250,70 @@ func TestSettingsDefaultsDoNotOverwrite(t *testing.T) {
 		t.Fatalf("another = %q", got)
 	}
 }
+
+func TestPendingUploadLifecycle(t *testing.T) {
+	db := testDB(t)
+	pending := NewPendingUploadStore(db)
+	now := time.Now().UTC()
+
+	stale := &PendingUpload{AppID: 1, ObjectKey: "1/2026/10/old.bin", Kind: KindFile, Filename: "old.gz", Size: 3, CreatedAt: now.Add(-3 * time.Hour)}
+	fresh := &PendingUpload{AppID: 1, ObjectKey: "1/2026/10/new.bin", Kind: KindMySQLDump, Filename: "new.sql.gz", Size: 4, SHA256: "abc", CreatedAt: now}
+	for _, p := range []*PendingUpload{stale, fresh} {
+		if err := pending.Create(p); err != nil {
+			t.Fatalf("Create: %v", err)
+		}
+	}
+	if n, err := pending.Count(); err != nil || n != 2 {
+		t.Fatalf("Count = %d, %v", n, err)
+	}
+	got, err := pending.GetByKey(fresh.ObjectKey)
+	if err != nil || got.Kind != KindMySQLDump || got.SHA256 != "abc" {
+		t.Fatalf("GetByKey = %+v, %v", got, err)
+	}
+
+	rows, err := pending.DeleteExpired(now.Add(-time.Hour))
+	if err != nil {
+		t.Fatalf("DeleteExpired: %v", err)
+	}
+	if len(rows) != 1 || rows[0].ObjectKey != stale.ObjectKey {
+		t.Fatalf("expired = %+v", rows)
+	}
+	if _, err := pending.GetByKey(stale.ObjectKey); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("stale still present: %v", err)
+	}
+	if n, _ := pending.Count(); n != 1 {
+		t.Fatalf("Count after sweep = %d", n)
+	}
+	if err := pending.Delete(fresh.ID); err != nil {
+		t.Fatalf("Delete: %v", err)
+	}
+	if n, _ := pending.Count(); n != 0 {
+		t.Fatalf("Count after delete = %d", n)
+	}
+}
+
+func TestCreateFromPendingClearsSession(t *testing.T) {
+	db := testDB(t)
+	apps := NewAppStore(db)
+	backups := NewBackupStore(db)
+	pending := NewPendingUploadStore(db)
+	app, err := apps.Create(&App{Slug: "direct", Name: "直传"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := &PendingUpload{AppID: app.ID, ObjectKey: "1/2026/10/x.bin", Kind: KindArchive, Filename: "x.tar.gz", Size: 9}
+	if err := pending.Create(p); err != nil {
+		t.Fatal(err)
+	}
+	b := &Backup{AppID: app.ID, Kind: KindArchive, Filename: "x.tar.gz", Size: 9, StoragePath: p.ObjectKey}
+	if err := backups.CreateFromPending(b, p.ID); err != nil {
+		t.Fatalf("CreateFromPending: %v", err)
+	}
+	if _, err := pending.GetByKey(p.ObjectKey); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("pending still present: %v", err)
+	}
+	got, err := backups.Get(b.ID)
+	if err != nil || got.StoragePath != p.ObjectKey {
+		t.Fatalf("backup = %+v, %v", got, err)
+	}
+}

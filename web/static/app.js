@@ -581,12 +581,13 @@ async function renderApps(params) {
 
 async function renderAppDetail(id) {
   if (!id) return navigate('#/apps');
-  const [app, keys, hbs, probes, backups] = await Promise.all([
+  const [app, keys, hbs, probes, backups, storage] = await Promise.all([
     api('GET', `/api/apps/${id}`),
     api('GET', `/api/apps/${id}/keys`),
     api('GET', `/api/apps/${id}/heartbeats`),
     api('GET', `/api/apps/${id}/probes`),
     api('GET', `/api/backups?appId=${id}&per=10`),
+    api('GET', '/api/storage'),
   ]);
   await appsCache();
 
@@ -638,11 +639,7 @@ async function renderAppDetail(id) {
   const base = location.origin;
   const keyHint = '<你的 API Key>';
   const snippets = [
-    ['上传备份', `curl -X POST '${base}/api/v1/backups' \\
-  -H 'X-API-Key: ${keyHint}' \\
-  -F 'kind=mysql_dump' \\
-  -F 'note=每日备份' \\
-  -F 'file=@./backup.sql'`],
+    ['上传备份', uploadSnippet(base, keyHint, !!(storage && storage.directUpload))],
     ['上报心跳', `curl -X POST '${base}/api/v1/heartbeat' \\
   -H 'X-API-Key: ${keyHint}' \\
   -H 'Content-Type: application/json' \\
@@ -971,7 +968,7 @@ async function renderSettings() {
             <option value="local" ${storage.backend === 'local' ? 'selected' : ''}>本地文件系统（开发 / 单机）</option>
             <option value="cos" ${storage.backend === 'cos' ? 'selected' : ''}>腾讯云 COS（推荐）</option>
           </select></label>
-          <label>预签名有效期（秒）<input type="number" min="30" max="3600" name="presignTtlSeconds" value="${esc(cos.presignTtlSeconds || 300)}"></label>
+          <label>下载预签名有效期（秒）<input type="number" min="30" max="3600" name="presignTtlSeconds" value="${esc(cos.presignTtlSeconds || 300)}"></label>
         </div>
 
         <div id="storage-local-fields">
@@ -996,9 +993,10 @@ async function renderSettings() {
             </select></label>
           </div>
           <div class="hint">SecretKey 只保存在 SQLite，读取接口会隐藏；保存后立即生效，新上传的备份写入该桶。</div>
+          <div class="hint">COS 后端使用直传：应用脚本和后台页面把文件直接写入存储桶，平台只保存元数据，不占用服务器带宽。浏览器直传需要在桶上配置 CORS：允许本站点来源、方法 PUT、请求头 Content-Type（启用加密或存储类型时还需 x-cos-server-side-encryption、x-cos-storage-class）。</div>
         </div>
 
-        <div class="hint">当前生效：${esc(info.kind === 'cos' ? '腾讯云 COS' : '本地文件系统')} · ${esc(info.location || '未就绪')}${info.prefix ? ` · 前缀 ${esc(info.prefix)}` : ''}${info.presigned ? ` · 下载走预签名（${info.presignTtlSeconds} 秒）` : ''}</div>
+        <div class="hint">当前生效：${esc(info.kind === 'cos' ? '腾讯云 COS' : '本地文件系统')} · ${esc(info.location || '未就绪')}${info.prefix ? ` · 前缀 ${esc(info.prefix)}` : ''}${info.presigned ? ` · 下载走预签名（${info.presignTtlSeconds} 秒）` : ''}${info.directUpload ? ' · 上传直传，不经过平台' : ''}</div>
         <div class="row-actions">
           <button class="btn" type="submit">保存存储配置</button>
           <button class="btn ghost" type="button" data-act="storage-test">测试存储读写</button>
@@ -1038,7 +1036,7 @@ async function renderSettings() {
 
       <div class="panel"><div class="panel-head"><div class="panel-title">上传限制</div></div><div class="panel-body">
         <label>单文件上限（字节）<input type="number" min="1" name="max_upload_bytes" value="${esc(s.max_upload_bytes || '2147483648')}"></label>
-        <div class="hint">默认 2 GiB。修改后立即生效；反向代理的请求体限制也要同步放大。</div>
+        <div class="hint">默认 2 GiB。修改后立即生效；本地后端的反向代理请求体限制也要同步放大。COS 直传单文件上限为 5 GiB。</div>
       </div></div>
 
       <div class="panel"><div class="panel-head"><div class="panel-title">新建应用默认值</div></div><div class="panel-body">
@@ -1070,10 +1068,12 @@ async function renderSettings() {
 
     <div class="panel"><div class="panel-head"><div class="panel-title">接口与文档</div></div><div class="panel-body">
       <p class="muted small">开放 API 使用 <span class="mono">X-API-Key</span> 认证；管理 API 使用登录后的 JWT。完整定义见 <a class="link" href="/api/openapi.yaml" target="_blank" rel="noreferrer">OpenAPI 文档</a>。</p>
-      <pre class="code">GET  /api/v1/status       连接与状态
-POST /api/v1/backups      multipart 上传备份
-GET  /api/v1/backups      备份列表
-POST /api/v1/heartbeat    上报心跳</pre>
+      <pre class="code">GET  /api/v1/status            连接与状态
+POST /api/v1/backups/presign   获取直传地址（COS）
+POST /api/v1/backups/complete  确认直传完成
+POST /api/v1/backups           multipart 上传（仅本地后端）
+GET  /api/v1/backups           备份列表
+POST /api/v1/heartbeat         上报心跳</pre>
     </div></div>`;
   shell(['settings'], '设置', html);
 
@@ -1240,16 +1240,44 @@ function openKeyModal(appId) {
     const created = await api('POST', `/api/apps/${appId}/keys`, { name });
     overlay.remove();
     await route();
-    showKeyReveal(created);
+    await showKeyReveal(created);
   });
 }
 
-function showKeyReveal(created) {
-  const base = location.origin;
-  const snippet = `curl -X POST '${base}/api/v1/backups' \\
-  -H 'X-API-Key: ${created.key}' \\
+// uploadSnippet builds a copy-pasteable curl sample for the active backend.
+// COS uses presign + direct PUT + complete; local uses multipart.
+function uploadSnippet(base, apiKey, direct) {
+  if (!direct) {
+    return `# 本地后端（multipart）
+curl -X POST '${base}/api/v1/backups' \\
+  -H 'X-API-Key: ${apiKey}' \\
   -F 'kind=mysql_dump' \\
+  -F 'note=每日备份' \\
   -F 'file=@./backup.sql'`;
+  }
+  return `# COS 直传（文件不经过平台）
+file=./backup.sql
+resp=$(curl -sS -X POST '${base}/api/v1/backups/presign' \\
+  -H 'X-API-Key: ${apiKey}' -H 'Content-Type: application/json' \\
+  -d "{\\"filename\\":\\"backup.sql\\",\\"kind\\":\\"mysql_dump\\",\\"size\\":$(stat -c%s "$file")}")
+url=$(printf '%s' "$resp" | sed -n 's/.*"url":"\\([^"]*\\)".*/\\1/p')
+key=$(printf '%s' "$resp" | sed -n 's/.*"key":"\\([^"]*\\)".*/\\1/p')
+sse=$(printf '%s' "$resp" | sed -n 's/.*"x-cos-server-side-encryption":"\\([^"]*\\)".*/\\1/p')
+sc=$(printf '%s' "$resp" | sed -n 's/.*"x-cos-storage-class":"\\([^"]*\\)".*/\\1/p')
+curl -fsS -X PUT "$url" -H 'Content-Type: application/octet-stream' \\
+  \${sse:+-H "x-cos-server-side-encryption: $sse"} \\
+  \${sc:+-H "x-cos-storage-class: $sc"} \\
+  -H 'Expect:' --data-binary @"$file"
+curl -fsS -X POST '${base}/api/v1/backups/complete' \\
+  -H 'X-API-Key: ${apiKey}' -H 'Content-Type: application/json' \\
+  -d "{\\"key\\":\\"$key\\"}"`;
+}
+
+async function showKeyReveal(created) {
+  const base = location.origin;
+  let direct = false;
+  try { direct = !!(await api('GET', '/api/storage')).directUpload; } catch { /* default to multipart */ }
+  const snippet = uploadSnippet(base, created.key, direct);
   const body = `
     <p>请立即复制并妥善保存，关闭后将无法再次查看完整密钥。</p>
     <div class="code-head"><span>API Key</span><button type="button" class="btn ghost sm" data-act="copy" data-copy="${esc(created.key)}">复制密钥</button></div>
@@ -1306,15 +1334,34 @@ async function openProbeModal(probe, presetAppId) {
   });
 }
 
+// Hash a file for the direct-upload API. SubtleCrypto needs the whole buffer,
+// so cap it; larger files leave sha256 empty (the server records client input).
+async function fileSha256(file) {
+  const cap = 64 * 1024 * 1024;
+  if (!file || file.size > cap || typeof crypto === 'undefined' || !crypto.subtle) return '';
+  try {
+    const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+    return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  } catch {
+    return '';
+  }
+}
+
 async function openUploadModal(presetAppId) {
   await appsCache();
   if (!state.apps || !state.apps.length) {
     toast('请先创建一个应用', 'error');
     return;
   }
+  let storage = null;
+  try { storage = await api('GET', '/api/storage'); } catch { /* fall back to proxy upload */ }
+  const direct = !!(storage && storage.directUpload);
   const appId = presetAppId || state.apps[0].id;
   const appOptions = state.apps.map((a) => `<option value="${a.id}" ${String(a.id) === String(appId) ? 'selected' : ''}>${esc(a.name)}</option>`).join('');
   const kindOptions = Object.keys(KIND_LABEL).map((k) => `<option value="${k}" ${k === 'file' ? 'selected' : ''}>${esc(KIND_LABEL[k])}</option>`).join('');
+  const hint = direct
+    ? '对象存储直传：文件由浏览器直接写入存储桶，不经过本平台，上传期间请勿关闭页面。大文件不计算 SHA-256；若上传失败，请确认桶已配置 CORS（允许本站点 PUT 与 Content-Type）。'
+    : '文件会流式写入服务器并计算 SHA-256；单文件上限见「设置 → 上传限制」。';
   const body = `
     <div class="grid2">
       <label>应用<select name="appId" required>${appOptions}</select></label>
@@ -1326,15 +1373,44 @@ async function openUploadModal(presetAppId) {
       <label>备注<input name="note" placeholder="可选说明"></label>
     </div>
     <label>元数据（JSON 对象，可选）<textarea name="metadata" placeholder='{"db":"demo","env":"prod"}'></textarea></label>
-    <div class="hint">文件会流式写入磁盘并计算 SHA-256；大文件上传时间取决于网络。</div>`;
+    <div class="hint">${esc(hint)}</div>`;
   openModal('上传备份', body, '上传', async (fd, overlay) => {
     const file = fd.get('file');
     if (!file || !file.name) throw new Error('请选择要上传的文件');
     const targetApp = String(fd.get('appId') || '');
-    const data = new FormData();
-    ['kind', 'source', 'note', 'metadata'].forEach((k) => data.append(k, String(fd.get(k) || '')));
-    data.append('file', file, file.name);
-    await apiUpload(`/api/backups?appId=${encodeURIComponent(targetApp)}`, data);
+    const kind = String(fd.get('kind') || 'file');
+    const source = String(fd.get('source') || '').trim();
+    const note = String(fd.get('note') || '').trim();
+    const rawMeta = String(fd.get('metadata') || '').trim();
+    let metadata = {};
+    if (rawMeta) {
+      try { metadata = JSON.parse(rawMeta); } catch { throw new Error('元数据必须是合法的 JSON 对象'); }
+      if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
+        throw new Error('元数据必须是 JSON 对象');
+      }
+    }
+    if (direct) {
+      const sha256 = await fileSha256(file);
+      const session = await api('POST', `/api/backups/presign?appId=${encodeURIComponent(targetApp)}`, {
+        filename: file.name, kind, size: file.size, sha256, source, note, metadata,
+      });
+      let res;
+      try {
+        res = await fetch(session.url, { method: session.method || 'PUT', headers: session.headers || {}, body: file });
+      } catch {
+        throw new Error('直传对象存储失败，请检查存储桶 CORS 与网络');
+      }
+      if (!res.ok) throw new Error(`写入对象存储失败 (HTTP ${res.status})`);
+      await api('POST', `/api/backups/complete?appId=${encodeURIComponent(targetApp)}`, { key: session.key });
+    } else {
+      const data = new FormData();
+      data.append('kind', kind);
+      data.append('source', source);
+      data.append('note', note);
+      data.append('metadata', rawMeta ? JSON.stringify(metadata) : '');
+      data.append('file', file, file.name);
+      await apiUpload(`/api/backups?appId=${encodeURIComponent(targetApp)}`, data);
+    }
     overlay.remove();
     toast(`备份已上传（${fmtSize(file.size)}）`);
     await route();

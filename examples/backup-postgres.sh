@@ -18,5 +18,5 @@ pg_dump -Fc -d "$PGDATABASE" -f "$out"
 echo "dump: $(du -h "$out" | cut -f1)"
 
 upload_backup postgres_dump "$out" \
-  -F "note=${PGDATABASE} daily dump" \
-  -F "metadata={\"db\":\"$(json_escape "$PGDATABASE")\",\"host\":\"$(json_escape "${PGHOST:-local}")\"}"
+  "note=${PGDATABASE} daily dump" \
+  "metadata={\"db\":\"$(json_escape "$PGDATABASE")\",\"host\":\"$(json_escape "${PGHOST:-local}")\"}"

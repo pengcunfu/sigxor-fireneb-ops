@@ -29,6 +29,21 @@ func (s *BackupStore) Create(b *Backup) error {
 	return s.db.Create(b).Error
 }
 
+// CreateFromPending inserts the backup row and deletes the upload session in
+// one transaction. This keeps a completed upload from being mistaken for an
+// abandoned one by the sweeper.
+func (s *BackupStore) CreateFromPending(b *Backup, pendingID uint) error {
+	if b.CreatedAt.IsZero() {
+		b.CreatedAt = time.Now().UTC()
+	}
+	return s.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(b).Error; err != nil {
+			return err
+		}
+		return tx.Delete(&PendingUpload{}, pendingID).Error
+	})
+}
+
 func (s *BackupStore) Get(id uint) (*Backup, error) {
 	var b Backup
 	if err := s.db.First(&b, id).Error; err != nil {
