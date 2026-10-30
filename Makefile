@@ -1,0 +1,74 @@
+# ============================================================
+#  databak - build entry
+#  Run `make` (or `make help`) to list targets.
+#
+#  KEEP THIS FILE PURE ASCII. GNU Make on Windows (4.4.1 mingw64)
+#  transcodes non-ASCII text read from the makefile, so UTF-8
+#  comments and strings come out as mojibake in `make help`.
+#  Check: LC_ALL=C grep -c '[^ -~	]' Makefile   # must be 0
+# ============================================================
+
+# --- Windows shell bootstrap (do not remove) -----------------------------
+# Git for Windows ships sh.exe / rm.exe / mkdir.exe in <Git>\usr\bin, but only
+# <Git>\cmd (git.exe only) is on PATH by default. With no sh.exe on PATH, GNU
+# Make silently falls back to cmd.exe: recipes needing a POSIX shell break and
+# `echo "x"` prints the quotes literally.
+ifeq ($(OS),Windows_NT)
+  sp       := $(subst ,, )
+  GIT_ROOT := $(patsubst %/cmd,%,$(firstword $(filter %/cmd,$(subst ;, ,$(subst \,/,$(PATH))))))
+  ifeq ($(wildcard $(GIT_ROOT)/usr/bin/sh.exe),)
+    GIT_ROOT := $(firstword $(foreach d,C:/Program$(sp)Files/Git C:/Program$(sp)Files$(sp)(x86)/Git,\
+                  $(if $(wildcard $(d)/usr/bin/sh.exe),$(d))))
+  endif
+  ifneq ($(GIT_ROOT),)
+    PATH_SEP := $(if $(findstring ;,$(PATH)),;,:)
+    SHELL    := $(GIT_ROOT)/usr/bin/sh.exe
+    export PATH := $(GIT_ROOT)/usr/bin$(PATH_SEP)$(PATH)
+  endif
+endif
+
+# ============================================================
+#  CONFIG - edit this block per project
+# ============================================================
+BINARY := databak
+GOEXE  := $(shell go env GOEXE)
+BIN    := bin/$(BINARY)$(GOEXE)
+
+PLATFORMS := linux/amd64 linux/arm64
+CONFIG    ?= config.yaml
+
+# ============================================================
+.DEFAULT_GOAL := help
+
+.PHONY: help build run dist clean
+
+help:
+	@echo "$(BINARY) - available commands"
+	@echo ""
+	@echo "  make build    Build $(BIN)"
+	@echo "  make run      Build, then start with $(CONFIG)"
+	@echo "  make dist     Cross-compile $(words $(PLATFORMS)) linux targets into dist/"
+	@echo "  make clean    Remove bin/ and dist/"
+	@echo ""
+	@echo "  Tests: type 'go test ./...' directly."
+	@echo "  First run: cp config.yaml.example config.yaml"
+
+build:
+	@go build -trimpath -o $(BIN) ./cmd/databak
+	@echo "[ok] built $(BIN)"
+
+run: build
+	@./$(BIN) -config $(CONFIG)
+
+dist:
+	@rm -rf dist && mkdir -p dist
+	@for p in $(PLATFORMS); do \
+		os=$${p%/*}; arch=$${p#*/}; \
+		out=dist/$(BINARY)-$$os-$$arch; \
+		GOOS=$$os GOARCH=$$arch CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$$(git describe --tags --always 2>/dev/null || echo dev)" -o $$out ./cmd/databak || exit 1; \
+		echo "[ok] $$out"; \
+	done
+
+clean:
+	@rm -rf bin dist
+	@echo "[ok] cleaned bin/ dist/"

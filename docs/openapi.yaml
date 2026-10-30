@@ -1,0 +1,461 @@
+openapi: 3.0.3
+info:
+  title: databak 开放 API
+  version: 1.0.0
+  description: |
+    备份与探活管理平台的接入 API。
+
+    - 应用接入使用 `X-API-Key`（每个应用一把，只能访问自己的数据）。
+    - 管理后台使用 `POST /api/auth/login` 获取的 JWT；完整管理端点见 docs/API.md。
+    - 备份文件存放在腾讯云 COS 时，下载接口返回 302 到短期预签名 URL，客户端需要跟随重定向。
+servers:
+  - url: http://localhost:8095
+    description: 本地开发
+  - url: https://bak.example.com
+    description: 生产示例
+tags:
+  - name: 平台
+  - name: 应用
+  - name: 备份
+  - name: 心跳
+  - name: 管理
+security:
+  - ApiKeyAuth: []
+paths:
+  /api/health:
+    get:
+      tags: [平台]
+      operationId: health
+      summary: 平台健康检查
+      security: []
+      responses:
+        '200':
+          description: 服务正常
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+                  version: { type: string, example: dev }
+                  time: { type: string, format: date-time }
+                  uptimeMs: { type: integer, format: int64 }
+  /api/auth/login:
+    post:
+      tags: [管理]
+      operationId: adminLogin
+      summary: 管理员登录
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: { type: string }
+                password: { type: string, format: password }
+      responses:
+        '200':
+          description: 登录成功；同时设置仅用于下载的 HttpOnly Cookie
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token: { type: string }
+                  user:
+                    type: object
+                    properties:
+                      id: { type: integer }
+                      username: { type: string }
+                      displayName: { type: string }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/v1/status:
+    get:
+      tags: [应用]
+      operationId: appStatus
+      summary: 当前应用状态汇总
+      responses:
+        '200':
+          description: 应用信息、探针/心跳计数与最近备份
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/v1/app:
+    get:
+      tags: [应用]
+      operationId: getApp
+      summary: 当前应用信息
+      responses:
+        '200':
+          description: 应用对象
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/App'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/v1/backups:
+    get:
+      tags: [备份]
+      operationId: listBackups
+      summary: 备份列表（仅当前应用）
+      parameters:
+        - name: kind
+          in: query
+          schema:
+            $ref: '#/components/schemas/BackupKind'
+        - name: q
+          in: query
+          description: 文件名 / 备注 / 来源模糊搜索
+          schema: { type: string }
+        - name: from
+          in: query
+          description: RFC3339 或 YYYY-MM-DD
+          schema: { type: string }
+        - name: to
+          in: query
+          schema: { type: string }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: per
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: 分页备份列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [备份]
+      operationId: uploadBackup
+      summary: 上传备份（multipart）
+      description: |
+        文件流式写入存储后端并计算 SHA-256。字段顺序任意，单文件大小受服务端
+        `max_upload_bytes` 限制（默认 2 GiB），超限返回 413。
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: 备份文件本体
+                kind:
+                  $ref: '#/components/schemas/BackupKind'
+                source:
+                  type: string
+                  maxLength: 255
+                note:
+                  type: string
+                  maxLength: 1024
+                metadata:
+                  type: string
+                  description: JSON 对象字符串，最多 16 KB
+      responses:
+        '201':
+          description: 已保存
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Backup'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          description: 超过大小限制
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/backups/{id}:
+    get:
+      tags: [备份]
+      operationId: getBackup
+      summary: 备份详情
+      parameters:
+        - $ref: '#/components/parameters/BackupID'
+      responses:
+        '200':
+          description: 备份元数据
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Backup'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [备份]
+      operationId: deleteBackup
+      summary: 删除备份（元数据 + 存储对象）
+      parameters:
+        - $ref: '#/components/parameters/BackupID'
+      responses:
+        '200':
+          description: 已删除
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, example: true }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/backups/{id}/download:
+    get:
+      tags: [备份]
+      operationId: downloadBackup
+      summary: 下载备份
+      description: |
+        COS 后端返回 302 到预签名 URL（默认 5 分钟有效），请让 HTTP 客户端跟随重定向；
+        本地后端直接返回文件流，支持 Range（206）。
+      parameters:
+        - $ref: '#/components/parameters/BackupID'
+        - name: Range
+          in: header
+          required: false
+          schema: { type: string, example: bytes=0-1023 }
+      responses:
+        '200':
+          description: 本地后端文件流
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '206':
+          description: 本地后端 Range 响应
+        '302':
+          description: COS 预签名跳转
+          headers:
+            Location:
+              schema: { type: string, format: uri }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/heartbeat:
+    post:
+      tags: [心跳]
+      operationId: reportHeartbeat
+      summary: 上报实例心跳
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HeartbeatRequest'
+      responses:
+        '200':
+          description: 已记录
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HeartbeatResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    get:
+      tags: [心跳]
+      operationId: listHeartbeats
+      summary: 当前应用的实例列表
+      responses:
+        '200':
+          description: 实例列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Heartbeat'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: 应用 API Key，形如 dbk_xxx
+  parameters:
+    BackupID:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1 }
+  responses:
+    Unauthorized:
+      description: 未认证或 API Key 无效 / 已吊销 / 应用已停用
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    BadRequest:
+      description: 参数或请求体非法
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: 资源不存在或不属于当前应用
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string, example: 备份不存在 }
+    BackupKind:
+      type: string
+      enum: [mysql_dump, postgres_dump, sqlite, archive, file]
+    App:
+      type: object
+      properties:
+        id: { type: integer, example: 1 }
+        slug: { type: string, example: order-service }
+        name: { type: string, example: 订单服务 }
+        description: { type: string }
+        server: { type: string, example: srv-1 }
+        tags:
+          type: array
+          items: { type: string }
+        enabled: { type: boolean }
+        heartbeatTimeoutSec: { type: integer, example: 180 }
+        retentionMaxCount: { type: integer, example: 20, description: 0 表示不限制 }
+        retentionMaxAgeDays: { type: integer, example: 30, description: 0 表示不限制 }
+        expectedBackupHours: { type: integer, example: 24, description: 0 表示不检测 }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    Backup:
+      type: object
+      properties:
+        id: { type: integer }
+        appId: { type: integer }
+        kind:
+          $ref: '#/components/schemas/BackupKind'
+        filename: { type: string, example: order-2026-10-30.sql.gz }
+        size: { type: integer, format: int64 }
+        sha256: { type: string }
+        source: { type: string }
+        note: { type: string }
+        metadata:
+          type: object
+          additionalProperties: true
+        createdAt: { type: string, format: date-time }
+        downloadUrl: { type: string, example: /api/backups/42/download }
+        apiDownloadUrl: { type: string, example: /api/v1/backups/42/download }
+    BackupPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Backup'
+        total: { type: integer, format: int64 }
+        page: { type: integer }
+        per: { type: integer }
+    ProbeCounts:
+      type: object
+      properties:
+        up: { type: integer }
+        down: { type: integer }
+        unknown: { type: integer }
+    HeartbeatCounts:
+      type: object
+      properties:
+        ok: { type: integer }
+        error: { type: integer }
+        stale: { type: integer }
+    AppStatus:
+      type: object
+      properties:
+        app:
+          $ref: '#/components/schemas/App'
+        version: { type: string }
+        time: { type: string, format: date-time }
+        backups:
+          type: object
+          properties:
+            count: { type: integer, format: int64 }
+            latest:
+              allOf:
+                - $ref: '#/components/schemas/Backup'
+              nullable: true
+        probes:
+          $ref: '#/components/schemas/ProbeCounts'
+        heartbeats:
+          $ref: '#/components/schemas/HeartbeatCounts'
+    HeartbeatRequest:
+      type: object
+      properties:
+        instance:
+          type: string
+          default: default
+          description: 同一应用内唯一的实例标识
+        name: { type: string }
+        hostname: { type: string }
+        version: { type: string }
+        status:
+          type: string
+          enum: [ok, error]
+          default: ok
+        message: { type: string }
+        metadata:
+          type: object
+          additionalProperties: true
+          description: 最多 16 KB
+        staleAfterSeconds:
+          type: integer
+          description: 0 表示跟随应用设置；非 0 时不得小于 30
+    HeartbeatResponse:
+      type: object
+      properties:
+        ok: { type: boolean }
+        instance: { type: string }
+        status: { type: string, enum: [ok, error, stale] }
+        lastSeen: { type: string, format: date-time }
+        staleAfterSeconds: { type: integer }
+        transition:
+          type: string
+          enum: ['', heartbeat_recovered, instance_error]
+    Heartbeat:
+      type: object
+      properties:
+        id: { type: integer }
+        appId: { type: integer }
+        instance: { type: string }
+        name: { type: string }
+        hostname: { type: string }
+        version: { type: string }
+        status: { type: string, enum: [ok, error, stale] }
+        message: { type: string }
+        metadata:
+          type: object
+          additionalProperties: true
+        lastSeen: { type: string, format: date-time }
+        firstSeenAt: { type: string, format: date-time }

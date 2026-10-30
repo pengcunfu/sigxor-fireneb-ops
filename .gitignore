@@ -1,0 +1,16 @@
+# build artifacts
+/bin/
+/dist/
+# runtime data (SQLite + backup blobs)
+/data/
+# local test data (smoke tests, screenshots)
+/.smoke/
+# local config (commit config.yaml.example instead)
+/config.yaml
+*.log
+# editors / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
