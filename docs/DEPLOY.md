@@ -10,6 +10,9 @@ make dist
 # 产出 dist/databak-linux-amd64、dist/databak-linux-arm64
 ```
 
+管理后台是 Vue 3 + Vite，构建产物 `web/dist` 已嵌入二进制并提交到仓库，因此交叉编译不需要 Node。
+修改 `web/src` 后先执行 `make web` 重新生成 `web/dist`。
+
 纯 Go SQLite（glebarez）交叉编译不需要 CGO。
 
 上传到服务器：

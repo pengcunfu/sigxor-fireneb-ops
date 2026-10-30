@@ -509,3 +509,40 @@ func TestPresignRequiresDirectCapableBackend(t *testing.T) {
 		t.Fatalf("admin presign without appId = %d", status)
 	}
 }
+
+func TestDocsAndSPA(t *testing.T) {
+	h := newHarness(t)
+
+	for _, name := range []string{"README.md", "API.md", "DEPLOY.md"} {
+		status, raw := h.getRaw("/api/docs/" + name)
+		if status != http.StatusOK {
+			t.Fatalf("GET /api/docs/%s = %d", name, status)
+		}
+		if !strings.Contains(raw, "# ") {
+			t.Fatalf("GET /api/docs/%s did not return markdown", name)
+		}
+	}
+	if status, _ := h.getRaw("/api/docs/secret.md"); status != http.StatusNotFound {
+		t.Fatalf("unknown doc status = %d", status)
+	}
+
+	status, page := h.getRaw("/")
+	if status != http.StatusOK || !strings.Contains(page, `id="app"`) {
+		t.Fatalf("SPA index = %d, body starts %q", status, page[:min(len(page), 80)])
+	}
+	status, page = h.getRaw("/docs/api")
+	if status != http.StatusOK || !strings.Contains(page, `id="app"`) {
+		t.Fatalf("SPA fallback for /docs/api = %d", status)
+	}
+}
+
+func (h *harness) getRaw(path string) (int, string) {
+	h.t.Helper()
+	resp, err := http.Get(h.ts.URL + path)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(resp.Body)
+	return resp.StatusCode, string(raw)
+}

@@ -40,17 +40,20 @@ CONFIG    ?= config.yaml
 # ============================================================
 .DEFAULT_GOAL := help
 
-.PHONY: help build run dist clean
+.PHONY: help build run dist clean web web-dev
 
 help:
 	@echo "$(BINARY) - available commands"
 	@echo ""
 	@echo "  make build    Build $(BIN)"
 	@echo "  make run      Build, then start with $(CONFIG)"
+	@echo "  make web      Build the Vue admin UI into web/dist (needs Node)"
+	@echo "  make web-dev  Run the Vite dev server on :5173"
 	@echo "  make dist     Cross-compile $(words $(PLATFORMS)) linux targets into dist/"
 	@echo "  make clean    Remove bin/ and dist/"
 	@echo ""
 	@echo "  Tests: type 'go test ./...' directly."
+	@echo "  UI changes: run make web before make build/dist."
 	@echo "  First run: cp config.yaml.example config.yaml"
 
 build:
@@ -59,6 +62,16 @@ build:
 
 run: build
 	@./$(BIN) -config $(CONFIG)
+
+# Rebuild the embedded UI. The built web/dist is committed so a plain
+# `go build` never needs Node, but rerun this after editing web/src.
+web:
+	@cd web && npm ci --silent
+	@cd web && npm run build
+	@echo "[ok] web/dist"
+
+web-dev:
+	@cd web && npm run dev
 
 dist:
 	@rm -rf dist && mkdir -p dist

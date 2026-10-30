@@ -2,6 +2,8 @@
 
 版本：v1.0 · 对应 OpenAPI 文件：[`openapi.yaml`](openapi.yaml)（运行时也可访问 `/api/openapi.yaml`）
 
+Web 文档中心：`/docs`（公开访问，无需登录）。原始 Markdown 由 `/api/docs/{name}` 提供。
+
 ## 1. 约定
 
 - Base URL：平台地址，例如 `http://localhost:8095` 或 `https://bak.example.com`。
@@ -404,6 +406,7 @@ GET /api/v1/heartbeat
 | GET/PUT | `/api/storage/config` | 读取 / 保存对象存储配置（存 SQLite，立即生效） |
 | POST | `/api/storage/test` | 写入并删除一个测试对象，验证 COS 凭据/桶权限/网络 |
 | GET | `/api/openapi.yaml` | OpenAPI 文档（免鉴权） |
+| GET | `/api/docs/{name}` | 内嵌 Markdown 文档：`README.md` / `API.md` / `DEPLOY.md`（免鉴权） |
 
 ### 4.1 登录
 

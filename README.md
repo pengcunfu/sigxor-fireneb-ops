@@ -32,13 +32,13 @@ SQLite 只保存元数据，备份文件写入腾讯云 COS（也支持本地目
 - **主动探活**：HTTP（状态码）/ TCP 端口定时探测，连续失败阈值、状态迁移、手动立即检查、历史结果。
 - **心跳上报**：应用定时上报实例状态，超时自动标记离线；恢复时产生事件。
 - **事件与通知**：探针异常 / 恢复、心跳超时 / 恢复、备份逾期统一记录，可确认；支持通用 JSON webhook。
-- **内嵌后台**：原生 HTML/CSS/JS，无 Node 构建；登录、概览、应用、备份库、探针、事件、设置一应俱全。
-- **开放文档**：`README` + `docs/API.md` + `docs/openapi.yaml`（运行时 `/api/openapi.yaml`）。
+- **内嵌后台**：Vue 3 + Vite + Element Plus，构建产物随二进制发布；登录、概览、应用、备份库、探针、事件、设置一应俱全。
+- **Web 文档中心**：`/docs` 在线浏览 API、部署、OpenAPI；Markdown 源文件在 `docs/`，构建后随二进制发布。
 
 ## 技术栈
 
 Go 1.24 · 标准库 `net/http` · GORM + SQLite（纯 Go，无 CGO）· 腾讯云 COS Go SDK
-· JWT + bcrypt · 原生 HTML/CSS/JS + `go:embed` · 单进程后台 goroutine
+· JWT + bcrypt · Vue 3 + Vite + Element Plus + `go:embed` · 单进程后台 goroutine
 
 ## 快速开始
 
@@ -52,7 +52,7 @@ cp config.yaml.example config.yaml
 make run
 ```
 
-打开 <http://localhost:8095>：
+打开 <http://localhost:8095>，控制台在 `/`，文档中心在 `/docs`：
 
 - 默认管理员：`admin@fireneb.com` / `password`，首次启动自动创建。**请登录后立即在「设置 → 修改密码」中改掉。**
 - 若把 `bootstrap.admin_password` 留空，则生成随机密码并以 WARN 级别打印在启动日志里。
@@ -68,6 +68,18 @@ make run
 ```bash
 go run ./cmd/databak -config config.yaml
 ```
+
+### 前端开发
+
+管理后台源码在 `web/src`，构建产物 `web/dist` 已提交，因此普通 `go build` 不需要 Node。
+修改前端后重新构建：
+
+```bash
+make web        # npm ci + vite build，更新 web/dist
+make web-dev    # Vite 开发服务器，默认代理 /api 到 127.0.0.1:8095
+```
+
+需要 Node.js 20+。Vite 开发地址为 <http://localhost:5173>。
 
 ### 接入一个备份脚本
 
@@ -186,6 +198,7 @@ Base URL 即平台地址。应用侧统一使用 `X-API-Key`。
 
 生产建议：二进制 + systemd + Nginx/Caddy 反向代理，仅监听 `127.0.0.1`。上传/下载都需要较大的代理超时和 `client_max_body_size`。
 
+- 前端已嵌入二进制，不需要单独部署静态站点；修改前端后先 `make web`
 - 交叉编译：`make dist`（linux/amd64、linux/arm64，`CGO_ENABLED=0`）
 - systemd / Nginx / COS 子账号最小权限 / 自身元数据备份：见 [`docs/DEPLOY.md`](docs/DEPLOY.md)
 - 本机开发可用 `make build` 后 `./bin/databak -config config.yaml`
@@ -200,11 +213,12 @@ go vet ./...
 DATABAK_BASE_URL=http://127.0.0.1:18090 DATABAK_PASSWORD=smoke-pass-123 python -I scripts/smoke.py
 
 # 浏览器 UI 冒烟（可选，需要 headless Chrome 开 9222 端口）
-node scripts/ui_smoke.mjs
+DATABAK_BASE_URL=http://127.0.0.1:18090 DATABAK_PASSWORD=smoke-pass-123 node scripts/ui_smoke.mjs
 ```
 
 `scripts/smoke.py` 覆盖登录、应用/密钥、上传校验、UTF-8 文件名、Range 下载、跨应用隔离、
-心跳状态迁移、HTTP/TCP 探针、事件、概览和设置。
+心跳状态迁移、HTTP/TCP 探针、事件、概览和设置。`scripts/ui_smoke.mjs` 覆盖 Vue 后台主要页面与
+公开文档的渲染。
 
 ## 目录
 
@@ -217,9 +231,11 @@ internal/blob/          存储抽象：local / 腾讯云 COS，支持运行时�
 internal/probe/         HTTP/TCP 探测、调度、心跳扫描
 internal/retention/     备份保留、结果清理、逾期检测
 internal/notify/        webhook 通知
-internal/webapi/        管理 API、开放 API、内嵌静态资源
-web/static/             管理后台（原生 HTML/CSS/JS）
-docs/                   API、OpenAPI、部署文档
+internal/webapi/        管理 API、开放 API、文档接口与内嵌资源
+web/src/                Vue 3 管理后台源码
+web/dist/               Vite 构建产物（提交到仓库，供 go:embed 使用）
+web/package.json       前端依赖与脚本
+docs/                   API、部署、Web 文档首页与 OpenAPI
 examples/               各语言/数据库的备份接入脚本
 scripts/                API 与 UI 冒烟测试
 ```

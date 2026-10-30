@@ -71,7 +71,7 @@ type Server struct {
 // New builds the server. The embedded UI is read once at startup.
 func New(cfg Config) *Server {
 	s := &Server{cfg: cfg, tokens: newTokenManager(cfg.JWTSecret), started: time.Now()}
-	sub, err := fs.Sub(web.FS, "static")
+	sub, err := fs.Sub(web.FS, "dist")
 	if err != nil {
 		slog.Error("webapi: embedded static files", "err", err)
 		return s
@@ -82,10 +82,10 @@ func New(cfg Config) *Server {
 		slog.Error("webapi: read index.html", "err", err)
 	}
 	files := http.FileServer(http.FS(sub))
-	// Embedded files have no modtime, so browsers could otherwise cache stale
-	// CSS/JS across upgrades. Revalidate on every load; the payload is tiny.
+	// Vite fingerprints every file under /assets, so those can be cached
+	// forever. index.html itself is served with no-cache below.
 	s.static = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "no-cache")
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		files.ServeHTTP(w, r)
 	})
 	return s
@@ -98,6 +98,7 @@ func (s *Server) Handler() http.Handler {
 	// public
 	mux.HandleFunc("GET /api/health", s.health)
 	mux.HandleFunc("GET /api/openapi.yaml", s.openapiDoc)
+	mux.HandleFunc("GET /api/docs/{name}", s.docFile)
 	mux.HandleFunc("POST /api/auth/login", s.login)
 	mux.HandleFunc("POST /api/auth/logout", s.logout)
 
@@ -167,7 +168,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/heartbeat", s.requireAPIKey(s.v1ListHeartbeats))
 
 	// embedded admin UI
-	mux.Handle("GET /static/", http.StripPrefix("/static/", s.static))
+	mux.Handle("GET /assets/", s.static)
+	mux.Handle("GET /favicon.svg", s.static)
 	mux.HandleFunc("GET /api/", s.apiNotFound)
 	mux.HandleFunc("GET /", s.index)
 
@@ -189,6 +191,26 @@ func (s *Server) openapiDoc(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/yaml; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=60")
 	_, _ = w.Write(docs.OpenAPI)
+}
+
+// docFile serves the embedded markdown docs to the web UI. Only the three
+// known files are exposed; the allowlist also rules out path traversal.
+func (s *Server) docFile(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	switch name {
+	case "README.md", "API.md", "DEPLOY.md":
+	default:
+		writeError(w, http.StatusNotFound, "文档不存在")
+		return
+	}
+	data, err := docs.FS.ReadFile(name)
+	if err != nil {
+		writeError(w, http.StatusNotFound, "文档不存在")
+		return
+	}
+	w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache")
+	_, _ = w.Write(data)
 }
 
 func (s *Server) index(w http.ResponseWriter, r *http.Request) {
@@ -215,7 +237,7 @@ func logMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		next.ServeHTTP(w, r)
-		if !strings.HasPrefix(r.URL.Path, "/static/") {
+		if !strings.HasPrefix(r.URL.Path, "/assets/") {
 			slog.Debug("http", "method", r.Method, "path", r.URL.Path, "dur", time.Since(start))
 		}
 	})

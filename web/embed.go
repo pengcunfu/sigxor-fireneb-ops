@@ -1,7 +1,10 @@
-// Package web embeds the admin UI into the binary.
+// Package web embeds the built Vue admin UI into the binary.
 package web
 
 import "embed"
 
-//go:embed static
+// FS contains the Vite build output. Rebuild it with `make web` after changing
+// anything under web/src.
+//
+//go:embed dist
 var FS embed.FS
