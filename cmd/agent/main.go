@@ -221,7 +221,7 @@ func runSelfUpdate(cfg *agentConfig, log *slog.Logger) error {
 	if err := os.Rename(tmp, exePath); err != nil {
 		return fmt.Errorf("install: %w", err)
 	}
-	log.Info("更新完成，请重启 agent 服务（systemctl restart smon-agent / sc.exe start smon-agent）",
+	log.Info("更新完成，请重启 agent 服务（systemctl restart fireneb-ops-agent / sc.exe start fireneb-ops-agent）",
 		"version", avail.Version)
 	return nil
 }

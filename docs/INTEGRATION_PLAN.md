@@ -192,8 +192,8 @@ type MetricRule struct {
 
 新增 `cmd/agent/main.go`，采集逻辑放 `internal/agent/`（collector 从 monitor 搬运改造）：
 
-- **机器指纹**：首次运行生成 UUID 存本地文件（`%ProgramData%/smon/agent.id` 或
-  `/var/lib/smon/agent.id`），加上 hostname 一起作为 MachineID 上报，跨重启稳定。
+- **机器指纹**：首次运行生成 UUID 存本地文件（`%ProgramData%/fireneb-ops-agent/agent.id` 或
+  `/var/lib/fireneb-ops-agent/agent.id`），加上 hostname 一起作为 MachineID 上报，跨重启稳定。
 - **认证**：管理员在后台「服务器」页新建 Host → 生成一次性 agent key（`agk_...`）→
   agent 配置文件填入。与服务端 APIKey 同构，服务端只存哈希。
 - **上报**：单端点 `POST /api/v1/agent/report`，一次带全量（host 信息 + 快照 + Top 进程 + 服务状态），
@@ -201,7 +201,7 @@ type MetricRule struct {
 - **配置**：`-c agent.yaml`（server_url、agent_key、interval_sec、process_interval_sec、
   service_interval_sec、process_top_n），默认 30/60/60/10。
 - **服务化**：
-  - Windows：文档写 `sc.exe create smon-agent binPath= ... start= auto`（monitor 的做法），
+  - Windows：文档写 `sc.exe create fireneb-ops-agent binPath= ... start= auto`（monitor 的做法），
     阶段 7 可加 `-install` 自注册。
   - Linux：提供 systemd unit 模板（照抄 `deploy/monitor.service` 的低权限写法）。
   - 采集本身普通用户即可运行（monitor 的最小权限 SCM + systemd user bus 实践）。

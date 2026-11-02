@@ -3,7 +3,7 @@
 #
 # 1. 在管理后台「服务器」页新建服务器并生成 agent key（agk_ 开头，只显示一次）
 # 2. 填入下面的 server_url 与 agent_key
-# 3. 启动：./agent -c agent.yaml
+# 3. 启动：./fireneb-ops-agent -c agent.yaml
 
 # 服务端地址，例如 http://192.168.1.10:8095 或 https://mon.example.com
 server_url: http://127.0.0.1:8095
@@ -24,4 +24,4 @@ service_interval_sec: 60
 process_top_n: 10
 
 # 机器指纹文件路径。默认与 agent.yaml 同目录的 agent.id，首次启动自动生成
-# id_file: /var/lib/smon/agent.id
+# id_file: /var/lib/fireneb-ops-agent/agent.id

@@ -97,6 +97,41 @@
         </el-card>
 
         <el-card shadow="never" class="panel-card">
+          <template #header><span class="panel-title">Agent 安装包</span></template>
+          <div class="form-hint" style="margin-bottom: 10px">
+            供服务器详情页「通过 SSH 安装 Agent」使用。文件名格式：
+            fireneb-ops-agent-&lt;版本&gt;-&lt;os&gt;-&lt;arch&gt;[.exe]。
+          </div>
+          <div class="form-actions" style="margin-top: 0">
+            <el-upload
+              ref="uploadRef"
+              :auto-upload="false"
+              :limit="1"
+              :on-change="onAgentFileChange"
+              :on-remove="() => (agentFile = null)"
+            >
+              <el-button>选择文件</el-button>
+            </el-upload>
+            <el-button type="primary" :loading="uploadingAgent" @click="uploadAgent">上传</el-button>
+          </div>
+          <el-table :data="agentUpdates" size="small" empty-text="还没有上传安装包">
+            <el-table-column prop="filename" label="文件" min-width="260" />
+            <el-table-column prop="version" label="版本" width="100" />
+            <el-table-column label="平台" width="130">
+              <template #default="{ row }">{{ row.os }}/{{ row.arch }}</template>
+            </el-table-column>
+            <el-table-column label="大小" width="100">
+              <template #default="{ row }">{{ fmtSize(row.size) }}</template>
+            </el-table-column>
+            <el-table-column label="" width="80" align="right">
+              <template #default="{ row }">
+                <el-button text size="small" type="danger" @click="removeAgentUpdate(row)">删除</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </el-card>
+
+        <el-card shadow="never" class="panel-card">
           <template #header><span class="panel-title">新建应用默认值</span></template>
           <el-row :gutter="16">
             <el-col :xs="24" :sm="8">
@@ -317,10 +352,11 @@
 
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { api } from '../api'
 import { applyTitle } from '../router'
 import { refreshSettings, store } from '../store'
+import { fmtSize } from '../utils'
 
 const loading = ref(true)
 const error = ref('')
@@ -365,6 +401,11 @@ const savingStorage = ref(false)
 const savingPassword = ref(false)
 const testingWebhook = ref(false)
 const testingStorage = ref(false)
+
+const agentUpdates = ref([])
+const agentFile = ref(null)
+const uploadingAgent = ref(false)
+const uploadRef = ref(null)
 
 async function load() {
   loading.value = true
@@ -416,7 +457,58 @@ async function load() {
   }
 }
 
-onMounted(load)
+onMounted(() => {
+  load()
+  loadAgentUpdates()
+})
+
+async function loadAgentUpdates() {
+  try {
+    const data = await api.get('/api/updates')
+    agentUpdates.value = data.items || []
+  } catch (err) {
+    if (err.message !== 'unauthorized') ElMessage.error(err.message)
+  }
+}
+
+function onAgentFileChange(file) {
+  agentFile.value = file.raw
+}
+
+async function uploadAgent() {
+  if (!agentFile.value) {
+    ElMessage.warning('请选择安装包')
+    return
+  }
+  const form = new FormData()
+  form.append('file', agentFile.value)
+  uploadingAgent.value = true
+  try {
+    const uploaded = await api.post('/api/updates', form)
+    ElMessage.success(`已上传 ${uploaded.filename}`)
+    agentFile.value = null
+    uploadRef.value?.clearFiles()
+    await loadAgentUpdates()
+  } catch (err) {
+    ElMessage.error(err.message)
+  } finally {
+    uploadingAgent.value = false
+  }
+}
+
+async function removeAgentUpdate(row) {
+  try {
+    await ElMessageBox.confirm(`删除安装包 ${row.filename}？`, '删除安装包')
+  } catch {
+    return
+  }
+  try {
+    await api.del('/api/updates/' + encodeURIComponent(row.filename))
+    await loadAgentUpdates()
+  } catch (err) {
+    ElMessage.error(err.message)
+  }
+}
 
 async function saveSettings() {
   savingSettings.value = true

@@ -198,6 +198,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/hosts/{id}/keys", s.requireAuth(s.listHostKeys))
 	mux.HandleFunc("POST /api/hosts/{id}/keys", s.requireAuth(s.createHostKey))
 	mux.HandleFunc("DELETE /api/hosts/{id}/keys/{keyId}", s.requireAuth(s.revokeHostKey))
+	mux.HandleFunc("POST /api/hosts/{id}/install-agent", s.requireAuth(s.installAgent))
 	mux.HandleFunc("GET /api/hosts/{id}/metrics/history", s.requireAuth(s.hostHistory))
 	mux.HandleFunc("GET /api/hosts/{id}/processes", s.requireAuth(s.hostProcesses))
 	mux.HandleFunc("GET /api/hosts/{id}/processes/names", s.requireAuth(s.hostProcessNames))

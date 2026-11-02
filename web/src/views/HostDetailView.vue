@@ -25,6 +25,9 @@
           <el-option label="最近 7 天" :value="168" />
         </el-select>
         <el-button @click="refreshAll">刷新</el-button>
+        <el-button v-if="host.sshHost" type="primary" :loading="installing" @click="installAgent">
+          通过 SSH 安装 Agent
+        </el-button>
         <el-button @click="keysOpen = true">Agent 密钥</el-button>
       </div>
     </div>
@@ -136,6 +139,35 @@
         <el-button type="primary" @click="genKey">生成新密钥</el-button>
       </template>
     </el-dialog>
+
+    <el-dialog v-model="installOpen" title="远程安装 Agent" width="640px">
+      <el-alert
+        v-if="installError"
+        type="error"
+        :closable="false"
+        :title="installError"
+        class="key-alert"
+      />
+      <el-alert
+        v-else-if="installOk"
+        type="success"
+        :closable="false"
+        :title="`已安装 ${installResult.version || ''} 并启动 ${installResult.service || 'fireneb-ops-agent'}`"
+        class="key-alert"
+      />
+      <el-table v-loading="installing" :data="installSteps" size="small" max-height="360">
+        <el-table-column prop="step" label="步骤" width="150" />
+        <el-table-column label="结果" width="80">
+          <template #default="{ row }">
+            <el-tag :type="row.ok ? 'success' : 'danger'" size="small">{{ row.ok ? '成功' : '失败' }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="detail" label="说明" />
+      </el-table>
+      <template #footer>
+        <el-button @click="installOpen = false">关闭</el-button>
+      </template>
+    </el-dialog>
   </div>
   <div v-else class="page"><el-skeleton :rows="6" animated /></div>
 </template>
@@ -165,6 +197,13 @@ const disks = ref([])
 const keysOpen = ref(false)
 const keys = ref([])
 const newKey = ref('')
+
+const installOpen = ref(false)
+const installing = ref(false)
+const installOk = ref(false)
+const installError = ref('')
+const installSteps = ref([])
+const installResult = ref({})
 
 let timer = null
 
@@ -257,6 +296,49 @@ async function revoke(row) {
     keys.value = await api.get(`/api/hosts/${id}/keys`).then((d) => d.items || [])
   } catch (err) {
     ElMessage.error(err.message)
+  }
+}
+
+async function installAgent() {
+  let serverUrl = ''
+  try {
+    const { value } = await ElMessageBox.prompt(
+      '将通过已登记的 SSH 信息上传并安装 fireneb-ops-agent，覆盖同名二进制并重启服务。请确认远程 agent 回连本平台的地址：',
+      '远程安装 Agent',
+      {
+        inputValue: window.location.origin,
+        inputPattern: /^https?:\/\/.+/,
+        inputErrorMessage: '请输入 http 或 https 地址',
+        type: 'warning',
+        confirmButtonText: '开始安装',
+        cancelButtonText: '取消',
+      },
+    )
+    serverUrl = value
+  } catch {
+    return
+  }
+  installOpen.value = true
+  installing.value = true
+  installOk.value = false
+  installError.value = ''
+  installSteps.value = []
+  installResult.value = {}
+  try {
+    const res = await api.post(`/api/hosts/${id}/install-agent`, { serverUrl })
+    installSteps.value = res.steps || []
+    installOk.value = !!res.ok
+    installResult.value = res
+    if (res.ok) {
+      ElMessage.success('Agent 已安装并启动')
+      setTimeout(refreshAll, 5000)
+    } else {
+      installError.value = res.error || '安装失败'
+    }
+  } catch (err) {
+    installError.value = err.message
+  } finally {
+    installing.value = false
   }
 }
 

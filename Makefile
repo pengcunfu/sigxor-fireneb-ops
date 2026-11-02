@@ -48,7 +48,7 @@ help:
 	@echo ""
 	@echo "  make build       Build $(BIN)"
 	@echo "  make run         Build, then start with $(CONFIG)"
-	@echo "  make agent       Build bin/agent$(GOEXE) (local platform)"
+	@echo "  make agent       Build bin/fireneb-ops-agent$(GOEXE) (local platform)"
 	@echo "  make agent-dist  Cross-compile $(words $(AGENT_PLATFORMS)) agent targets into dist/"
 	@echo "  make web         Run the Vite dev server on :5173 (needs Node)"
 	@echo "  make build-web   Build the Vue admin UI into web/dist"
@@ -88,16 +88,18 @@ dist:
 	done
 
 agent:
-	@go build -trimpath -ldflags "-s -w -X main.version=$$(git describe --tags --always 2>/dev/null || echo dev)" -o bin/agent$(GOEXE) ./cmd/agent
-	@echo "[ok] built bin/agent$(GOEXE)"
+	@go build -trimpath -ldflags "-s -w -X main.version=$$(git describe --tags --always 2>/dev/null || echo dev)" -o bin/fireneb-ops-agent$(GOEXE) ./cmd/agent
+	@echo "[ok] built bin/fireneb-ops-agent$(GOEXE)"
 
 agent-dist:
 	@mkdir -p dist
 	@for p in $(AGENT_PLATFORMS); do \
 		os=$${p%/*}; arch=$${p#*/}; \
 		ext=$$( [ "$$os" = "windows" ] && echo .exe || echo "" ); \
-		out=dist/smon-agent-$$os-$$arch$$ext; \
-		GOOS=$$os GOARCH=$$arch CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$$(git describe --tags --always 2>/dev/null || echo dev)" -o $$out ./cmd/agent || exit 1; \
+		ver=$$(git describe --tags --always 2>/dev/null || echo dev); \
+		ver=$${ver#v}; \
+		out=dist/fireneb-ops-agent-$$ver-$$os-$$arch$$ext; \
+		GOOS=$$os GOARCH=$$arch CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$$ver" -o $$out ./cmd/agent || exit 1; \
 		echo "[ok] $$out"; \
 	done
 

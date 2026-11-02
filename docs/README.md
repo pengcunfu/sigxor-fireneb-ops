@@ -23,11 +23,17 @@
 
 ## 服务器监控 Agent
 
-在管理后台「服务器」页新建服务器并生成 agent key（`agk_...`，只显示一次），然后：
+在管理后台「服务器」页新建服务器（登记 SSH 信息）并生成 agent key（`agk_...`，只显示一次），然后二选一：
+
+**方式一：后台一键安装（Linux systemd）**
+
+先在「设置」页的「Agent 安装包」上传对应平台的 agent 二进制（或调用 `/api/updates`），然后在服务器详情页点「通过 SSH 安装 Agent」。平台会用登记的 SSH 凭据登录目标机，上传二进制、写入 `/etc/fireneb-ops-agent/agent.yaml` 与 `fireneb-ops-agent.service`，并执行 `systemctl enable` 与 `restart`。要求目标机为 Linux + systemd，SSH 用户为 root 或具备免密 sudo。
+
+**方式二：手动安装**
 
 ```bash
 # 1. 分发 agent（make agent-dist 产物在 dist/ 下）
-#    Windows: smon-agent-windows-amd64.exe  Linux: smon-agent-linux-amd64
+#    Windows: fireneb-ops-agent-<版本>-windows-amd64.exe  Linux: fireneb-ops-agent-<版本>-linux-amd64
 
 # 2. 写配置（参见仓库 agent.example.yaml）
 cat > agent.yaml <<'EOF'
@@ -40,10 +46,10 @@ process_top_n: 10
 EOF
 
 # 3. 运行（普通用户即可，无需管理员）
-./smon-agent -c agent.yaml
+./fireneb-ops-agent -c agent.yaml
 
 # Windows 注册为服务（管理员）：
-sc.exe create smon-agent binPath= "C:\smon\smon-agent.exe -c C:\smon\agent.yaml" start= auto
+sc.exe create fireneb-ops-agent binPath= "C:\smon\fireneb-ops-agent.exe -c C:\smon\agent.yaml" start= auto
 
 # Linux 注册为服务：参见仓库 deploy/agent.service
 ```
@@ -52,13 +58,13 @@ agent 首次运行会在配置同目录生成 `agent.id` 机器指纹，跨重�
 
 ### Agent 自更新
 
-在服务端分发新版本（文件名必须符合 `smon-agent-<版本>-<os>-<arch>[.exe]`）：
+在服务端分发新版本（文件名必须符合 `fireneb-ops-agent-<版本>-<os>-<arch>[.exe]`，旧 `smon-agent-` 前缀仍兼容：
 
 ```bash
 # 上传新版本（管理员 JWT）
 curl -X POST https://mon.example.com/api/updates \
   -H "Authorization: Bearer $TOKEN" \
-  -F "file=@dist/smon-agent-1.1.0-windows-amd64.exe"
+  -F "file=@dist/fireneb-ops-agent-1.1.0-windows-amd64.exe"
 
 # 查看已分发版本 / 删除
 curl https://mon.example.com/api/updates -H "Authorization: Bearer $TOKEN"
@@ -67,8 +73,8 @@ curl https://mon.example.com/api/updates -H "Authorization: Bearer $TOKEN"
 在各台服务器上执行自更新（用 agent key 向服务端检查并下载新版本，替换自身二进制）：
 
 ```bash
-./smon-agent -c agent.yaml -update
-# 更新完成后重启服务：systemctl restart smon-agent（Windows: sc.exe start smon-agent）
+./fireneb-ops-agent -c agent.yaml -update
+# 更新完成后重启服务：systemctl restart fireneb-ops-agent（Windows: sc.exe start fireneb-ops-agent）
 ```
 
 Windows 下替换采用「改名旧 exe → 写入新 exe」方式，残留的 `.old` 文件会在下次启动时自动清理。

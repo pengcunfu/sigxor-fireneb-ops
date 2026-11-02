@@ -1,10 +1,11 @@
 # 炎序星图一体化运维中心（Fireneb Ops） agent 的 systemd 单元
-# 安装：
-#   sudo cp agent-linux-amd64 /usr/local/bin/smon-agent
-#   sudo mkdir -p /etc/smon /var/lib/smon
-#   sudo cp agent.yaml /etc/smon/agent.yaml
-#   sudo cp deploy/agent.service /etc/systemd/system/smon-agent.service
-#   sudo systemctl daemon-reload && sudo systemctl enable --now smon-agent
+# 手动安装：
+#   sudo cp dist/fireneb-ops-agent-<版本>-linux-amd64 /usr/local/bin/fireneb-ops-agent
+#   sudo mkdir -p /etc/fireneb-ops-agent /var/lib/fireneb-ops-agent
+#   sudo cp agent.yaml /etc/fireneb-ops-agent/agent.yaml
+#   sudo chmod 0644 /etc/fireneb-ops-agent/agent.yaml
+#   sudo cp deploy/agent.service /etc/systemd/system/fireneb-ops-agent.service
+#   sudo systemctl daemon-reload && sudo systemctl enable --now fireneb-ops-agent
 [Unit]
 Description=炎序星图一体化运维中心（Fireneb Ops） agent
 After=network-online.target
@@ -14,11 +15,11 @@ Wants=network-online.target
 Type=simple
 # 普通用户即可运行：指标采集与服务状态读取不需要管理员权限
 User=nobody
-ExecStart=/usr/local/bin/smon-agent -c /etc/smon/agent.yaml
+ExecStart=/usr/local/bin/fireneb-ops-agent -c /etc/fireneb-ops-agent/agent.yaml
 Restart=on-failure
 RestartSec=10
-# agent.id 的默认位置在 /etc/smon，需要可写
-ReadWritePaths=/etc/smon
+# agent.id 写入 /var/lib/fireneb-ops-agent，由 systemd 创建并授权
+StateDirectory=fireneb-ops-agent
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true

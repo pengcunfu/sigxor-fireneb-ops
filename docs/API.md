@@ -698,6 +698,7 @@ Content-Type: application/json
 | GET/PATCH/DELETE | `/api/hosts/{id}` | 详情（含 `latestSnapshot`）/ 改名打标签调阈值 / 停用（历史保留） |
 | GET/POST | `/api/hosts/{id}/keys` | agent 密钥列表 / 生成（明文只返回一次，字段 `key`） |
 | DELETE | `/api/hosts/{id}/keys/{keyId}` | 吊销密钥 |
+| POST | `/api/hosts/{id}/install-agent` | 通过已登记的 SSH 凭据安装 `fireneb-ops-agent`（仅 Linux + systemd） |
 | GET | `/api/hosts/{id}/metrics/history` | 历史曲线，`metric` ∈ `cpu_usage` `mem_usage` `load1` `load5` `load15` `net_rx_bps` `net_tx_bps` `disk_used_percent`；`from`/`to`（RFC3339）、`target`（磁盘挂载点）；降采样 ≤1000 点 |
 | GET | `/api/hosts/{id}/processes` | 进程采样（`ts` 省略取最新） |
 | GET | `/api/hosts/{id}/services` | 服务状态（`state=active|inactive` 过滤） |
@@ -711,6 +712,12 @@ Content-Type: application/json
 新建时可传 `sshHost`、`sshPort`（默认 22）、`sshUser`、`sshPassword`、`sshPrivateKey`。
 填写 `sshHost` 时 `sshUser` 必填，`sshPassword` 与 `sshPrivateKey` 至少填一项；密码与私钥
 以 AES-GCM 加密保存，接口只返回 `hasSshPassword` / `hasSshPrivateKey`，不回传明文。
+
+`POST /api/hosts/{id}/install-agent` 远程安装 agent：请求体可选 `serverUrl`（远程 agent 回连地址，
+默认取当前请求来源）与 `filename`（指定 `/api/updates` 中已上传的安装包，默认选择目标平台最新版本）。
+返回 `{ok, steps, error?, service, filename, version, serverUrl}`，`steps` 逐项记录连接 SSH、检查系统、
+检查权限、上传二进制、写入配置、写入 systemd 单元、启动与状态校验结果。目标机要求 Linux + systemd，
+SSH 用户为 root 或具备免密 sudo；当前不校验远端主机指纹。
 
 ### 4.9 指标告警规则
 
@@ -728,14 +735,14 @@ Content-Type: application/json
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET/POST | `/api/updates` | 已分发版本列表 / 上传（multipart `file`，文件名必须为 `smon-agent-<版本>-<os>-<arch>[.exe]`） |
+| GET/POST | `/api/updates` | 已分发版本列表 / 上传（multipart `file`，文件名必须为 `fireneb-ops-agent-<版本>-<os>-<arch>[.exe]`，旧 `smon-agent-` 前缀仍兼容） |
 | DELETE | `/api/updates/{name}` | 删除一个版本 |
 
 agent 侧（X-Agent-Key）：
 
 ```http
 GET /api/v1/agent/update/check?version=&os=&arch=   # 不传 os/arch 时取请求方运行时
-→ {"available":true,"version":"1.1.0","filename":"smon-agent-1.1.0-windows-amd64.exe","size":10527232,"url":"/api/v1/agent/update/download/..."}
+→ {"available":true,"version":"1.1.0","filename":"fireneb-ops-agent-1.1.0-windows-amd64.exe","size":10527232,"url":"/api/v1/agent/update/download/..."}
 
 GET /api/v1/agent/update/download/{name}            # 返回二进制流
 ```
