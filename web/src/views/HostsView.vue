@@ -51,9 +51,10 @@
           <el-tag v-for="t in row.tags" :key="t" size="small" class="tag-gap">{{ t }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="" width="150" align="right">
+      <el-table-column label="" width="200" align="right">
         <template #default="{ row }">
           <el-button text size="small" @click.stop="goDetail(row)">详情</el-button>
+          <el-button v-if="row.sshHost" text size="small" @click.stop="openTerminal(row)">终端</el-button>
           <el-button v-if="row.enabled" text size="small" type="danger" @click.stop="archive(row)">停用</el-button>
         </template>
       </el-table-column>
@@ -117,6 +118,8 @@
       </template>
     </el-dialog>
 
+    <SshTerminal v-model="termOpen" :host="termHost" />
+
     <el-dialog v-model="keyOpen" title="Agent 密钥" width="560px">
       <template v-if="newKey">
         <el-alert type="warning" :closable="false" class="key-alert"
@@ -154,6 +157,7 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '../api'
+import SshTerminal from '../components/SshTerminal.vue'
 import { copyText, fmtSize, fmtTime, relTime, statusLabel, statusTone } from '../utils'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
@@ -181,6 +185,9 @@ const emptyForm = () => ({
   sshPrivateKey: '',
 })
 const form = ref(emptyForm())
+
+const termOpen = ref(false)
+const termHost = ref(null)
 
 const keyOpen = ref(false)
 const keys = ref([])
@@ -211,6 +218,11 @@ function osLabel(row) {
 
 function goDetail(row) {
   router.push('/hosts/' + row.id)
+}
+
+function openTerminal(row) {
+  termHost.value = row
+  termOpen.value = true
 }
 
 async function create() {

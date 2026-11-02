@@ -700,6 +700,7 @@ Content-Type: application/json
 | GET/POST | `/api/hosts/{id}/keys` | agent 密钥列表 / 生成（明文只返回一次，字段 `key`） |
 | DELETE | `/api/hosts/{id}/keys/{keyId}` | 吊销密钥 |
 | POST | `/api/hosts/{id}/install-agent` | 通过已登记的 SSH 凭据安装 `fireneb-ops-agent`（仅 Linux + systemd） |
+| WS | `/api/hosts/{id}/terminal` | 浏览器 SSH 终端，升级为 WebSocket；使用登录 Cookie 鉴权 |
 | GET | `/api/hosts/{id}/metrics/history` | 历史曲线，`metric` ∈ `cpu_usage` `mem_usage` `load1` `load5` `load15` `net_rx_bps` `net_tx_bps` `disk_used_percent`；`from`/`to`（RFC3339）、`target`（磁盘挂载点）；降采样 ≤1000 点 |
 | GET | `/api/hosts/{id}/processes` | 进程采样（`ts` 省略取最新） |
 | GET | `/api/hosts/{id}/services` | 服务状态（`state=active|inactive` 过滤） |
@@ -719,6 +720,10 @@ Content-Type: application/json
 返回 `{ok, steps, error?, service, filename, version, serverUrl}`，`steps` 逐项记录连接 SSH、检查系统、
 检查权限、上传二进制、写入配置、写入 systemd 单元、启动与状态校验结果。目标机要求 Linux + systemd，
 SSH 用户为 root 或具备免密 sudo；当前不校验远端主机指纹。
+
+`GET /api/hosts/{id}/terminal` 通过 WebSocket 提供交互式 SSH 终端：二进制帧承载终端输出，
+文本帧作为键盘输入；发送 `{"type":"resize","cols":120,"rows":40}` 可调整 PTY 大小。
+握手使用登录 Cookie（`dbk_token`）鉴权，因此需要先登录。
 
 ### 4.9 指标告警规则
 

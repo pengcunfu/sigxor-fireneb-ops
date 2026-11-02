@@ -189,8 +189,9 @@ func (s *Server) requireAuth(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// requireAuthOrCookie is used only for download links, which the browser
-// opens directly. Mutating endpoints stay Bearer-only to avoid CSRF.
+// requireAuthOrCookie is used for browser-initiated requests that cannot set
+// an Authorization header: download links and the WebSocket SSH terminal.
+// Mutating endpoints stay Bearer-only to avoid CSRF.
 func (s *Server) requireAuthOrCookie(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		u, err := s.adminFromBearer(r)

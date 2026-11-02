@@ -20,13 +20,13 @@
           <el-icon><Odometer /></el-icon>
           <template #title>概览</template>
         </el-menu-item>
-        <el-menu-item index="/apps">
-          <el-icon><Box /></el-icon>
-          <template #title>应用</template>
-        </el-menu-item>
         <el-menu-item index="/hosts">
           <el-icon><Monitor /></el-icon>
           <template #title>服务器</template>
+        </el-menu-item>
+        <el-menu-item index="/apps">
+          <el-icon><Box /></el-icon>
+          <template #title>应用</template>
         </el-menu-item>
         <el-menu-item index="/backups">
           <el-icon><FolderOpened /></el-icon>

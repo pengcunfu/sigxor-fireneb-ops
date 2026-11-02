@@ -83,47 +83,63 @@ func (f *fakeSSHServer) serve(conn net.Conn, cfg *ssh.ServerConfig) {
 func (f *fakeSSHServer) handleSession(ch ssh.Channel, requests <-chan *ssh.Request) {
 	defer ch.Close()
 	for req := range requests {
-		if req.Type != "exec" {
-			_ = req.Reply(false, nil)
-			continue
-		}
-		var payload struct{ Command string }
-		if err := ssh.Unmarshal(req.Payload, &payload); err != nil {
-			_ = req.Reply(false, nil)
-			return
-		}
-		_ = req.Reply(true, nil)
-		cmd := payload.Command
-		f.mu.Lock()
-		f.cmds = append(f.cmds, cmd)
-		f.mu.Unlock()
-
-		if i := strings.Index(cmd, "tee "); i >= 0 {
-			dst := strings.TrimSpace(strings.SplitN(cmd[i+4:], " ", 2)[0])
-			data, _ := io.ReadAll(ch)
+		switch req.Type {
+		case "pty-req", "window-change":
+			_ = req.Reply(true, nil)
+		case "shell":
+			_ = req.Reply(true, nil)
+			_, _ = ch.Write([]byte("fake-shell$ "))
+			buf := make([]byte, 4096)
+			for {
+				n, err := ch.Read(buf)
+				if n > 0 {
+					_, _ = ch.Write(buf[:n])
+				}
+				if err != nil {
+					return
+				}
+			}
+		case "exec":
+			var payload struct{ Command string }
+			if err := ssh.Unmarshal(req.Payload, &payload); err != nil {
+				_ = req.Reply(false, nil)
+				return
+			}
+			_ = req.Reply(true, nil)
+			cmd := payload.Command
 			f.mu.Lock()
-			f.files[dst] = string(data)
+			f.cmds = append(f.cmds, cmd)
 			f.mu.Unlock()
+
+			if i := strings.Index(cmd, "tee "); i >= 0 {
+				dst := strings.TrimSpace(strings.SplitN(cmd[i+4:], " ", 2)[0])
+				data, _ := io.ReadAll(ch)
+				f.mu.Lock()
+				f.files[dst] = string(data)
+				f.mu.Unlock()
+				f.exit(ch, 0)
+				return
+			}
+
+			out := ""
+			switch {
+			case cmd == "uname -s":
+				out = "Linux\n"
+			case cmd == "uname -m":
+				out = "x86_64\n"
+			case cmd == "command -v systemctl":
+				out = "/usr/bin/systemctl\n"
+			case cmd == "id -u":
+				out = "0\n"
+			case strings.Contains(cmd, "systemctl is-active"):
+				out = "active\n"
+			}
+			_, _ = ch.Write([]byte(out))
 			f.exit(ch, 0)
 			return
+		default:
+			_ = req.Reply(false, nil)
 		}
-
-		out := ""
-		switch {
-		case cmd == "uname -s":
-			out = "Linux\n"
-		case cmd == "uname -m":
-			out = "x86_64\n"
-		case cmd == "command -v systemctl":
-			out = "/usr/bin/systemctl\n"
-		case cmd == "id -u":
-			out = "0\n"
-		case strings.Contains(cmd, "systemctl is-active"):
-			out = "active\n"
-		}
-		_, _ = ch.Write([]byte(out))
-		f.exit(ch, 0)
-		return
 	}
 }
 

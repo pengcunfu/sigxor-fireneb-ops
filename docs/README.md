@@ -29,6 +29,8 @@
 
 先在「设置」页的「Agent 安装包」上传对应平台的 agent 二进制（或调用 `/api/updates`），然后在服务器详情页点「通过 SSH 安装 Agent」。平台会用登记的 SSH 凭据登录目标机，上传二进制、写入 `/etc/fireneb-ops-agent/agent.yaml` 与 `fireneb-ops-agent.service`，并执行 `systemctl enable` 与 `restart`。要求目标机为 Linux + systemd，SSH 用户为 root 或具备免密 sudo。
 
+安装完成后可在服务器详情页或列表页点「终端」直接打开 SSH 会话。
+
 **方式二：手动安装**
 
 ```bash

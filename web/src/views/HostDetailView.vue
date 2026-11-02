@@ -25,6 +25,7 @@
           <el-option label="最近 7 天" :value="168" />
         </el-select>
         <el-button @click="refreshAll">刷新</el-button>
+        <el-button v-if="host.sshHost" @click="termOpen = true">SSH 终端</el-button>
         <el-button v-if="host.sshHost" type="primary" :loading="installing" @click="installAgent">
           通过 SSH 安装 Agent
         </el-button>
@@ -168,6 +169,8 @@
         <el-button @click="installOpen = false">关闭</el-button>
       </template>
     </el-dialog>
+
+    <SshTerminal v-model="termOpen" :host="host" />
   </div>
   <div v-else class="page"><el-skeleton :rows="6" animated /></div>
 </template>
@@ -177,6 +180,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { api } from '../api'
 import LineChart from '../components/LineChart.vue'
+import SshTerminal from '../components/SshTerminal.vue'
 import { copyText, fmtSize, fmtTime, relTime, statusLabel, statusTone } from '../utils'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
@@ -198,6 +202,7 @@ const keysOpen = ref(false)
 const keys = ref([])
 const newKey = ref('')
 
+const termOpen = ref(false)
 const installOpen = ref(false)
 const installing = ref(false)
 const installOk = ref(false)

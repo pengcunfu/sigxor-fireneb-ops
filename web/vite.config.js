@@ -10,7 +10,9 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/api': { target: backend, changeOrigin: true },
+      // Keep the browser Host so the terminal's same-origin WebSocket check
+      // still matches when the dev proxy forwards the upgrade request.
+      '/api': { target: backend, ws: true },
     },
   },
   build: {
