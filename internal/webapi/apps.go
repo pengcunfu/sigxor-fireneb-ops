@@ -50,6 +50,10 @@ func (s *Server) createApp(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "slug 和 name 必填")
 		return
 	}
+	if req.Server == nil || strings.TrimSpace(*req.Server) == "" {
+		writeError(w, http.StatusBadRequest, "server 必填，请选择服务器")
+		return
+	}
 	tags, err := encodeTags(req.Tags)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -68,7 +72,7 @@ func (s *Server) createApp(w http.ResponseWriter, r *http.Request) {
 		app.Description = *req.Description
 	}
 	if req.Server != nil {
-		app.Server = *req.Server
+		app.Server = strings.TrimSpace(*req.Server)
 	}
 	if req.Enabled != nil {
 		app.Enabled = *req.Enabled

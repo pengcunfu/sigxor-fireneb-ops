@@ -527,6 +527,7 @@ curl -sS -X POST "$DATABAK_URL/api/auth/login" \
 ```
 
 - `slug`：`^[a-z0-9][a-z0-9-]{1,62}$`，创建后仍可改，需全局唯一。
+- `server`：创建应用时必填，表示应用所在服务器；后台表单从「服务器」页已登记的记录中选择，写入该服务器的展示名。
 - `retentionMaxCount` / `retentionMaxAgeDays`：0 表示不限制；两者同时生效，满足任一即清理。
 - `heartbeatTimeoutSec`：0 表示不检测该应用心跳。
 - `expectedBackupHours`：0 表示不检测备份逾期；大于 0 时超过该间隔会产生 `backup_overdue` 事件（12 小时去重）。

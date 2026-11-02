@@ -147,7 +147,9 @@ func (h *harness) login() string {
 
 func (h *harness) createApp(token, slug string) uint {
 	h.t.Helper()
-	status, body := h.do("POST", "/api/apps", token, map[string]any{"slug": slug, "name": "应用 " + slug})
+	status, body := h.do("POST", "/api/apps", token, map[string]any{
+		"slug": slug, "name": "应用 " + slug, "server": "test-server",
+	})
 	if status != http.StatusCreated {
 		h.t.Fatalf("create app status = %d (%v)", status, body)
 	}
@@ -240,12 +242,15 @@ func TestAppCRUD(t *testing.T) {
 	h := newHarness(t)
 	token := h.login()
 	status, body := h.do("POST", "/api/apps", token, map[string]any{
-		"slug": "demo", "name": "演示应用", "tags": []string{"a", "b"},
+		"slug": "demo", "name": "演示应用", "server": "srv-1", "tags": []string{"a", "b"},
 	})
-	if status != http.StatusCreated || body["slug"] != "demo" {
+	if status != http.StatusCreated || body["slug"] != "demo" || body["server"] != "srv-1" {
 		t.Fatalf("create = %d %v", status, body)
 	}
-	if status, _ := h.do("POST", "/api/apps", token, map[string]any{"slug": "demo", "name": "重复"}); status != http.StatusConflict {
+	if status, _ := h.do("POST", "/api/apps", token, map[string]any{"slug": "noserver", "name": "无服务器"}); status != http.StatusBadRequest {
+		t.Fatalf("create without server = %d, want 400", status)
+	}
+	if status, _ := h.do("POST", "/api/apps", token, map[string]any{"slug": "demo", "name": "重复", "server": "srv-1"}); status != http.StatusConflict {
 		t.Fatalf("duplicate status = %d", status)
 	}
 	appID := uint(body["id"].(float64))

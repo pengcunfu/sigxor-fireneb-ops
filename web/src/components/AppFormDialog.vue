@@ -19,8 +19,18 @@
           </el-form-item>
         </el-col>
         <el-col :xs="24" :sm="12">
-          <el-form-item label="服务器">
-            <el-input v-model="form.server" placeholder="srv-1" />
+          <el-form-item label="服务器" prop="server">
+            <el-select
+              v-model="form.server"
+              filterable
+              clearable
+              :loading="hostsLoading"
+              placeholder="选择服务器"
+              no-data-text="还没有服务器，请先在「服务器」页新建"
+              style="width: 100%"
+            >
+              <el-option v-for="h in serverOptions" :key="h.id" :label="h.label" :value="h.label" />
+            </el-select>
           </el-form-item>
         </el-col>
         <el-col :xs="24" :sm="12">
@@ -112,12 +122,39 @@ const form = reactive({
   enabled: true,
 })
 
-const rules = {
+const hosts = ref([])
+const hostsLoading = ref(false)
+
+const hostLabel = (h) => h.name || h.hostname || h.publicIp || `#${h.id}`
+
+const serverOptions = computed(() => {
+  const opts = hosts.value.map((h) => ({ id: 'host-' + h.id, label: hostLabel(h) }))
+  if (form.server && !opts.some((o) => o.label === form.server)) {
+    // Keep legacy free-text values selectable when editing old apps.
+    opts.unshift({ id: 'legacy', label: form.server })
+  }
+  return opts
+})
+
+const rules = computed(() => ({
   slug: [
     { required: true, message: '请输入 Slug', trigger: 'blur' },
     { pattern: /^[a-z0-9][a-z0-9-]{1,62}$/, message: '只能使用小写字母、数字和短横线，2 到 63 位', trigger: 'blur' },
   ],
   name: [{ required: true, message: '请输入名称', trigger: 'blur' }],
+  server: isEdit.value ? [] : [{ required: true, message: '请选择服务器', trigger: 'change' }],
+}))
+
+async function loadHosts() {
+  hostsLoading.value = true
+  try {
+    const data = await api.get('/api/hosts?per=100')
+    hosts.value = data.items || []
+  } catch (err) {
+    if (err.message !== 'unauthorized') ElMessage.error(err.message)
+  } finally {
+    hostsLoading.value = false
+  }
 }
 
 function resetForm() {
@@ -136,6 +173,7 @@ function resetForm() {
     enabled: app ? app.enabled : true,
   })
   formRef.value?.clearValidate()
+  loadHosts()
 }
 
 async function submit() {
