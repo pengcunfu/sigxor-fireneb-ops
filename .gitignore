@@ -1,6 +1,7 @@
 # build artifacts
 /bin/
 /dist/
+/web/dist/
 /agent
 /agent.yaml
 # runtime data (SQLite + backup blobs)

@@ -3,7 +3,7 @@ package web
 
 import "embed"
 
-// FS contains the Vite build output. Rebuild it with `make web` after changing
+// FS contains the Vite build output. Rebuild it with `make build-web` after changing
 // anything under web/src.
 //
 //go:embed dist

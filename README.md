@@ -74,12 +74,12 @@ go run ./cmd/databak -config config.yaml
 
 ### 前端开发
 
-管理后台源码在 `web/src`，构建产物 `web/dist` 已提交，因此普通 `go build` 不需要 Node。
+管理后台源码在 `web/src`。`web/dist` 是 git 忽略的构建产物，首次编译前先执行 `make build-web`（需要 Node），之后普通 `go build` 不需要 Node。
 修改前端后重新构建：
 
 ```bash
-make web        # npm ci + vite build，更新 web/dist
-make web-dev    # Vite 开发服务器，默认代理 /api 到 127.0.0.1:8095
+make build-web  # npm ci + vite build，更新 web/dist
+make web        # Vite 开发服务器，默认代理 /api 到 127.0.0.1:8095
 ```
 
 需要 Node.js 20+。Vite 开发地址为 <http://localhost:5173>。
@@ -201,7 +201,7 @@ Base URL 即平台地址。应用侧统一使用 `X-API-Key`。
 
 生产建议：二进制 + systemd + Nginx/Caddy 反向代理，仅监听 `127.0.0.1`。上传/下载都需要较大的代理超时和 `client_max_body_size`。
 
-- 前端已嵌入二进制，不需要单独部署静态站点；修改前端后先 `make web`
+- 前端已嵌入二进制，不需要单独部署静态站点；修改前端后先 `make build-web`
 - 交叉编译：`make dist`（linux/amd64、linux/arm64，`CGO_ENABLED=0`）
 - systemd / Nginx / COS 子账号最小权限 / 自身元数据备份：见 [`docs/DEPLOY.md`](docs/DEPLOY.md)
 - 本机开发可用 `make build` 后 `./bin/databak -config config.yaml`
@@ -236,7 +236,7 @@ internal/retention/     备份保留、结果清理、逾期检测
 internal/notify/        webhook 通知
 internal/webapi/        管理 API、开放 API、文档接口与内嵌资源
 web/src/                Vue 3 管理后台源码
-web/dist/               Vite 构建产物（提交到仓库，供 go:embed 使用）
+web/dist/               Vite 构建产物（git 忽略，由 make build-web 生成，供 go:embed 使用）
 web/package.json       前端依赖与脚本
 docs/                   API、部署、Web 文档首页与 OpenAPI
 examples/               各语言/数据库的备份接入脚本

@@ -71,8 +71,8 @@ run: build
 web:
 	@cd web && npm run dev
 
-# Rebuild the embedded UI. The built web/dist is committed so a plain
-# `go build` never needs Node, but rerun this after editing web/src.
+# Build the embedded UI. web/dist is a git-ignored artifact, so run this
+# once after cloning and again after editing web/src before `make build`.
 build-web:
 	@cd web && npm ci --silent
 	@cd web && npm run build

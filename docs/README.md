@@ -142,8 +142,8 @@ make run
 前端开发：
 
 ```bash
-make web-dev          # Vite 开发服务器，默认代理到 127.0.0.1:8095
-make web              # 构建 web/dist，随后 make build 会把新前端嵌入二进制
+make web              # Vite 开发服务器，默认代理到 127.0.0.1:8095
+make build-web        # 构建 web/dist，随后 make build 会把新前端嵌入二进制
 make agent            # 构建 bin/agent（本机平台）
 make agent-dist       # 交叉编译 agent（windows/linux/darwin）
 ```
