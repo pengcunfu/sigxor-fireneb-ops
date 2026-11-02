@@ -1,4 +1,4 @@
-# 服务监控中心 agent 的 systemd 单元
+# 炎序星图一体化运维中心（Fireneb Ops） agent 的 systemd 单元
 # 安装：
 #   sudo cp agent-linux-amd64 /usr/local/bin/smon-agent
 #   sudo mkdir -p /etc/smon /var/lib/smon
@@ -6,7 +6,7 @@
 #   sudo cp deploy/agent.service /etc/systemd/system/smon-agent.service
 #   sudo systemctl daemon-reload && sudo systemctl enable --now smon-agent
 [Unit]
-Description=服务监控中心 agent
+Description=炎序星图一体化运维中心（Fireneb Ops） agent
 After=network-online.target
 Wants=network-online.target
 

@@ -5,8 +5,8 @@
         <router-link to="/docs" class="docs-brand">
           <div class="docs-logo">db</div>
           <div>
-            <strong>服务监控中心</strong>
-            <small>备份与探活平台文档</small>
+            <strong>炎序星图一体化运维中心</strong>
+            <small>Fireneb Ops 文档</small>
           </div>
         </router-link>
 
@@ -30,7 +30,7 @@
     </main>
 
     <footer class="docs-footer">
-      服务监控中心 · 自托管备份与探活平台 · 文档随二进制一起发布
+      炎序星图一体化运维中心（Fireneb Ops） · 自托管备份与探活平台 · 文档随二进制一起发布
     </footer>
   </div>
 </template>

@@ -89,7 +89,7 @@ func main() {
 		fatal("bootstrap admin", err)
 	}
 	defaults := storagecfg.Defaults(cfg.DataDir)
-	defaults["site_name"] = "服务监控中心"
+	defaults["site_name"] = "炎序星图一体化运维中心"
 	defaults["webhook_url"] = cfg.Notify.WebhookURL
 	defaults["notify_enabled"] = "true"
 	defaults["notify_min_severity"] = cfg.Notify.MinSeverity

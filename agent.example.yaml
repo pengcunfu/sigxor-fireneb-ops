@@ -1,4 +1,4 @@
-# 服务监控中心 agent 配置
+# 炎序星图一体化运维中心（Fireneb Ops） agent 配置
 # 复制为 agent.yaml 后按需修改：cp agent.example.yaml agent.yaml
 #
 # 1. 在管理后台「服务器」页新建服务器并生成 agent key（agk_ 开头，只显示一次）

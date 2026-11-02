@@ -326,7 +326,7 @@ const loading = ref(true)
 const error = ref('')
 
 const settingsForm = reactive({
-  site_name: '服务监控中心',
+  site_name: '炎序星图一体化运维中心',
   notify_enabled: true,
   notify_min_severity: 'warning',
   webhook_url: '',
@@ -371,7 +371,7 @@ async function load() {
   try {
     const [s, cfg] = await Promise.all([api.get('/api/settings'), api.get('/api/storage/config')])
     Object.assign(settingsForm, {
-      site_name: s.site_name || '服务监控中心',
+      site_name: s.site_name || '炎序星图一体化运维中心',
       notify_enabled: s.notify_enabled !== 'false',
       notify_min_severity: s.notify_min_severity || 'warning',
       webhook_url: s.webhook_url || '',
@@ -422,7 +422,7 @@ async function saveSettings() {
   savingSettings.value = true
   try {
     const payload = {
-      site_name: settingsForm.site_name.trim() || '服务监控中心',
+      site_name: settingsForm.site_name.trim() || '炎序星图一体化运维中心',
       notify_enabled: settingsForm.notify_enabled ? 'true' : 'false',
       notify_min_severity: settingsForm.notify_min_severity,
       webhook_url: settingsForm.webhook_url.trim(),

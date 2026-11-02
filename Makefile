@@ -1,5 +1,5 @@
 # ============================================================
-#  服务监控中心 (databak) - build entry
+#  Fireneb Ops (databak) - build entry
 #  Run `make` (or `make help`) to list targets.
 #
 #  KEEP THIS FILE PURE ASCII. GNU Make on Windows (4.4.1 mingw64)

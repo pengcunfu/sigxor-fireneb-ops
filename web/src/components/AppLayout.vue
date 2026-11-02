@@ -4,8 +4,8 @@
       <div class="brand" :class="{ compact: collapsed }">
         <div class="brand-logo">db</div>
         <div v-if="!collapsed" class="brand-text">
-          <strong>服务监控中心</strong>
-          <small v-if="store.siteName && store.siteName !== '服务监控中心'">{{ store.siteName }}</small>
+          <strong>Fireneb Ops</strong>
+          <small>{{ store.siteName || DEFAULT_SITE_NAME }}</small>
         </div>
       </div>
 
@@ -110,12 +110,14 @@ import {
 } from '@element-plus/icons-vue'
 import { logout, store } from '../store'
 
+const DEFAULT_SITE_NAME = '炎序星图一体化运维中心'
+
 const route = useRoute()
 const router = useRouter()
 const collapsed = ref(window.innerWidth < 900)
 
 onMounted(() => {
-  if (!store.siteName) store.siteName = 'databak'
+  if (!store.siteName) store.siteName = DEFAULT_SITE_NAME
 })
 
 const activeMenu = computed(() => {

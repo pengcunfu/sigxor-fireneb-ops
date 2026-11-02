@@ -214,7 +214,7 @@ await evalJS(`localStorage.clear()`)
 await send('Page.navigate', { url: BASE + '/docs/api' })
 await waitFor(async () => evalJS(`!!document.querySelector('.docs-shell .markdown-body')`))
 const docsPublic = await evalJS(`document.querySelector('.markdown-body').innerText.slice(0, 200)`)
-if (!docsPublic.includes('服务监控中心 API')) throw new Error('public docs did not render')
+if (!docsPublic.includes('炎序星图一体化运维中心 API')) throw new Error('public docs did not render')
 console.log('PASS docs render without login')
 
 // With no session, /overview must bounce back to the login form.
