@@ -1,11 +1,11 @@
 <template>
   <div class="page">
     <div class="stat-grid">
-      <StatCard label="总数" :value="stats.total" tone="info" />
-      <StatCard label="有效" :value="stats.active" tone="ok" />
-      <StatCard label="即将过期" :value="stats.expiring" :tone="stats.expiring > 0 ? 'warn' : 'muted'" sub="30 天内" />
-      <StatCard label="已过期" :value="stats.expired" :tone="stats.expired > 0 ? 'bad' : 'muted'" />
-      <StatCard label="已禁用" :value="stats.inactive" tone="muted" />
+      <StatCard label="总数" :value="stats.total" />
+      <StatCard label="有效" :value="stats.active" />
+      <StatCard label="即将过期" :value="stats.expiring" sub="30 天内" />
+      <StatCard label="已过期" :value="stats.expired" />
+      <StatCard label="已禁用" :value="stats.inactive" />
     </div>
 
     <div class="toolbar">

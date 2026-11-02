@@ -5,27 +5,24 @@
 
     <template v-else-if="data">
       <div class="stat-grid">
-        <StatCard label="应用" :value="data.apps.total" :sub="`${data.apps.enabled} 个启用`" tone="info" />
+        <StatCard label="应用" :value="data.apps.total" :sub="`${data.apps.enabled} 个启用`" />
         <StatCard
           label="服务器在线"
           :value="hosts.online"
           :sub="hosts.offline > 0 ? `${hosts.offline} 台掉线` : `共 ${hostsTotal} 台`"
-          :tone="hostsTotal === 0 ? 'muted' : hosts.offline > 0 ? 'bad' : 'ok'"
         />
         <StatCard
           label="在线实例"
           :value="hb.ok"
           :sub="`共 ${hbTotal} 个实例`"
-          :tone="hbTotal === 0 ? 'muted' : hb.ok > 0 ? 'ok' : 'warn'"
         />
-        <StatCard label="探针异常" :value="pr.down" :sub="`共 ${prTotal} 个探针`" :tone="pr.down > 0 ? 'bad' : 'ok'" />
-        <StatCard label="备份文件" :value="data.backups.total" :sub="fmtSize(data.backups.size)" tone="info" />
-        <StatCard label="近 24h 备份" :value="data.backups.last24h" :sub="fmtSize(data.backups.sizeLast24h)" tone="ok" />
+        <StatCard label="探针异常" :value="pr.down" :sub="`共 ${prTotal} 个探针`" />
+        <StatCard label="备份文件" :value="data.backups.total" :sub="fmtSize(data.backups.size)" />
+        <StatCard label="近 24h 备份" :value="data.backups.last24h" :sub="fmtSize(data.backups.sizeLast24h)" />
         <StatCard
           label="未确认事件"
           :value="data.events.unacked"
           sub="需要处理"
-          :tone="data.events.unacked > 0 ? 'warn' : 'muted'"
         />
       </div>
 

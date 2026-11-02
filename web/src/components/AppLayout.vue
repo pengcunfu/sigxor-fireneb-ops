@@ -147,6 +147,7 @@ async function doLogout() {
   display: flex;
   flex-direction: column;
   background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  border-right: 1px solid var(--db-border-soft);
   position: sticky;
   top: 0;
   height: 100vh;
@@ -209,7 +210,6 @@ async function doLogout() {
 .app-menu :deep(.el-menu-item.is-active) {
   background: var(--el-color-primary-light-9);
   color: var(--el-color-primary);
-  box-shadow: inset 2px 0 0 var(--el-color-primary);
 }
 
 .app-menu :deep(.el-menu-item:hover) {
