@@ -19,55 +19,66 @@
       <el-button type="primary" :icon="Plus" @click="openCreate">新建应用</el-button>
     </div>
 
-    <el-card shadow="never" class="panel-card">
-      <el-table v-loading="loading" :data="rows" empty-text="还没有应用。">
-        <el-table-column label="应用" min-width="200">
-          <template #default="{ row }">
-            <router-link :to="`/apps/${row.id}`" class="strong-link">{{ row.name }}</router-link>
-            <div class="mono muted small">{{ row.slug }}</div>
-          </template>
-        </el-table-column>
-        <el-table-column label="服务器" min-width="120">
-          <template #default="{ row }">{{ row.server || '—' }}</template>
-        </el-table-column>
-        <el-table-column label="状态" width="90">
-          <template #default="{ row }">
-            <el-tag :type="row.enabled ? 'success' : 'info'" effect="light" round>
-              {{ row.enabled ? '启用' : '停用' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="心跳超时" width="110">
-          <template #default="{ row }">{{ row.heartbeatTimeoutSec ? `${row.heartbeatTimeoutSec} 秒` : '不检测' }}</template>
-        </el-table-column>
-        <el-table-column label="保留策略" width="130">
-          <template #default="{ row }">{{ row.retentionMaxCount || 0 }} 份 / {{ row.retentionMaxAgeDays || 0 }} 天</template>
-        </el-table-column>
-        <el-table-column label="备份预期" width="110">
-          <template #default="{ row }">{{ row.expectedBackupHours ? `${row.expectedBackupHours} 小时` : '不检测' }}</template>
-        </el-table-column>
-        <el-table-column label="创建时间" width="180">
-          <template #default="{ row }"><span class="muted small">{{ fmtTime(row.createdAt) }}</span></template>
-        </el-table-column>
-        <el-table-column label="操作" width="220" fixed="right">
-          <template #default="{ row }">
-            <el-button link type="primary" @click="router.push(`/apps/${row.id}`)">查看</el-button>
-            <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-            <el-button v-if="row.enabled" link type="danger" @click="archive(row)">停用</el-button>
-            <el-button v-else link type="success" @click="enable(row)">启用</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
-      <div class="pager-row">
-        <el-pagination
-          v-model:current-page="page"
-          :page-size="per"
-          :total="total"
-          layout="total, prev, pager, next"
-          @current-change="goPage"
-        />
-      </div>
-    </el-card>
+    <div v-loading="loading" class="app-grid">
+      <el-card
+        v-for="row in rows"
+        :key="row.id"
+        shadow="never"
+        class="app-card"
+        @click="router.push(`/apps/${row.id}`)"
+      >
+        <div class="app-head">
+          <div class="app-title">
+            <strong>{{ row.name }}</strong>
+            <span class="app-slug">{{ row.slug }}</span>
+          </div>
+          <el-tag :type="row.enabled ? 'success' : 'info'" effect="light" round>
+            {{ row.enabled ? '启用' : '停用' }}
+          </el-tag>
+        </div>
+
+        <div class="app-facts">
+          <div><span class="fact-label">服务器</span>{{ row.server || '—' }}</div>
+          <div>
+            <span class="fact-label">心跳超时</span>
+            {{ row.heartbeatTimeoutSec ? `${row.heartbeatTimeoutSec} 秒` : '不检测' }}
+          </div>
+          <div>
+            <span class="fact-label">保留策略</span>
+            {{ row.retentionMaxCount || 0 }} 份 / {{ row.retentionMaxAgeDays || 0 }} 天
+          </div>
+          <div>
+            <span class="fact-label">备份预期</span>
+            {{ row.expectedBackupHours ? `${row.expectedBackupHours} 小时` : '不检测' }}
+          </div>
+          <div class="fact-wide">
+            <span class="fact-label">创建时间</span>{{ fmtTime(row.createdAt) }}
+          </div>
+        </div>
+
+        <div class="app-tags">
+          <el-tag v-for="t in row.tags" :key="t" size="small" class="tag-gap">{{ t }}</el-tag>
+        </div>
+
+        <div class="app-actions" @click.stop>
+          <el-button text size="small" @click="router.push(`/apps/${row.id}`)">查看</el-button>
+          <el-button text size="small" @click="openEdit(row)">编辑</el-button>
+          <el-button v-if="row.enabled" text size="small" type="danger" @click="archive(row)">停用</el-button>
+          <el-button v-else text size="small" type="success" @click="enable(row)">启用</el-button>
+        </div>
+      </el-card>
+      <el-empty v-if="!loading && rows.length === 0" class="app-empty" description="还没有应用" />
+    </div>
+
+    <div class="pager-row">
+      <el-pagination
+        v-model:current-page="page"
+        :page-size="per"
+        :total="total"
+        layout="total, prev, pager, next"
+        @current-change="goPage"
+      />
+    </div>
 
     <AppFormDialog v-model="dialogOpen" :app="editing" @saved="onSaved" />
   </div>
@@ -194,3 +205,47 @@ async function enable(row) {
   }
 }
 </script>
+
+<style scoped>
+.app-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 16px;
+  min-height: 120px;
+}
+.app-card {
+  cursor: pointer;
+  border: 1px solid var(--db-border-soft);
+  border-radius: 12px;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.app-card:hover {
+  border-color: #cbd5e1;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+}
+.app-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.app-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.app-title strong { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-slug {
+  color: var(--el-text-color-secondary);
+  font-family: var(--db-mono);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; margin-top: 14px; font-size: 12.5px; }
+.fact-wide { grid-column: 1 / -1; }
+.fact-label { margin-right: 8px; color: var(--el-text-color-secondary); }
+.app-tags { min-height: 22px; margin-top: 10px; }
+.tag-gap { margin-right: 4px; }
+.app-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--db-border-soft);
+}
+.app-empty { grid-column: 1 / -1; }
+</style>

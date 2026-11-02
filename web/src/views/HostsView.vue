@@ -17,48 +17,49 @@
       <el-button type="primary" @click="createOpen = true">新建服务器</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="items" @row-click="(row) => goDetail(row)">
-      <el-table-column label="名称" min-width="160">
-        <template #default="{ row }">
-          <strong>{{ row.name || row.hostname }}</strong>
-          <div v-if="row.hostname" class="cell-sub">{{ row.hostname }}</div>
-        </template>
-      </el-table-column>
-      <el-table-column label="状态" width="90">
-        <template #default="{ row }">
+    <div v-loading="loading" class="host-grid">
+      <el-card
+        v-for="row in items"
+        :key="row.id"
+        shadow="never"
+        class="host-card"
+        @click="goDetail(row)"
+      >
+        <div class="host-head">
+          <div class="host-title">
+            <strong>{{ row.name || row.hostname }}</strong>
+            <span v-if="row.hostname" class="cell-sub">{{ row.hostname }}</span>
+          </div>
           <el-tag :type="statusTone(row.status)" size="small">{{ statusLabel(row.status) }}</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="系统" min-width="140">
-        <template #default="{ row }">
-          {{ osLabel(row) }}
-          <div class="cell-sub">{{ row.arch }}</div>
-        </template>
-      </el-table-column>
-      <el-table-column prop="publicIp" label="IP" width="130" />
-      <el-table-column label="配置" min-width="120">
-        <template #default="{ row }">
-          <span v-if="row.cpuCores">{{ row.cpuCores }} 核 · {{ fmtSize(row.memTotal) }}</span>
-          <span v-else>—</span>
-        </template>
-      </el-table-column>
-      <el-table-column prop="agentVersion" label="Agent" width="90" />
-      <el-table-column label="最近上报" width="140">
-        <template #default="{ row }">{{ relTime(row.lastReportAt) }}</template>
-      </el-table-column>
-      <el-table-column label="标签" min-width="120">
-        <template #default="{ row }">
+        </div>
+
+        <div class="host-facts">
+          <div><span class="fact-label">系统</span>{{ osLabel(row) }}<span class="fact-sub">{{ row.arch }}</span></div>
+          <div><span class="fact-label">IP</span>{{ row.publicIp || '—' }}</div>
+          <div>
+            <span class="fact-label">配置</span>
+            {{ row.cpuCores ? `${row.cpuCores} 核 · ${fmtSize(row.memTotal)}` : '—' }}
+          </div>
+          <div><span class="fact-label">Agent</span>{{ row.agentVersion || '—' }}</div>
+          <div class="fact-wide"><span class="fact-label">最近上报</span>{{ relTime(row.lastReportAt) }}</div>
+        </div>
+
+        <div v-if="row.sshHost" class="host-ssh">
+          SSH {{ row.sshUser }}@{{ row.sshHost }}:{{ row.sshPort }}
+        </div>
+
+        <div class="host-tags">
           <el-tag v-for="t in row.tags" :key="t" size="small" class="tag-gap">{{ t }}</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="" width="200" align="right">
-        <template #default="{ row }">
-          <el-button text size="small" @click.stop="goDetail(row)">详情</el-button>
-          <el-button v-if="row.sshHost" text size="small" @click.stop="openTerminal(row)">终端</el-button>
-          <el-button v-if="row.enabled" text size="small" type="danger" @click.stop="archive(row)">停用</el-button>
-        </template>
-      </el-table-column>
-    </el-table>
+        </div>
+
+        <div class="host-actions" @click.stop>
+          <el-button text size="small" @click="goDetail(row)">详情</el-button>
+          <el-button v-if="row.sshHost" text size="small" @click="openTerminal(row)">终端</el-button>
+          <el-button v-if="row.enabled" text size="small" type="danger" @click="archive(row)">停用</el-button>
+        </div>
+      </el-card>
+      <el-empty v-if="!loading && items.length === 0" class="host-empty" description="还没有服务器" />
+    </div>
 
     <el-pagination
       v-model:current-page="page"
@@ -318,6 +319,50 @@ onMounted(load)
 .pager { margin-top: 16px; justify-content: flex-end; }
 .cell-sub { font-size: 12px; color: var(--el-text-color-secondary); }
 .tag-gap { margin-right: 4px; }
+
+.host-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 16px;
+  min-height: 120px;
+}
+.host-card {
+  cursor: pointer;
+  border: 1px solid var(--db-border-soft);
+  border-radius: 12px;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.host-card:hover {
+  border-color: #cbd5e1;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+}
+.host-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.host-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.host-title strong { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.host-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; margin-top: 14px; font-size: 12.5px; }
+.fact-wide { grid-column: 1 / -1; }
+.fact-label { margin-right: 8px; color: var(--el-text-color-secondary); }
+.fact-sub { margin-left: 6px; color: var(--el-text-color-secondary); font-size: 12px; }
+.host-ssh {
+  margin-top: 12px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.035);
+  color: var(--el-text-color-secondary);
+  font-family: var(--db-mono);
+  font-size: 12px;
+  word-break: break-all;
+}
+.host-tags { min-height: 22px; margin-top: 10px; }
+.host-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--db-border-soft);
+}
+.host-empty { grid-column: 1 / -1; }
 .key-alert { margin-bottom: 12px; }
 .form-hint { margin-left: 8px; font-size: 12px; color: var(--el-text-color-secondary); }
 </style>
