@@ -3,6 +3,7 @@ package webapi
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net"
 	"net/http"
 	"strings"
@@ -97,6 +98,11 @@ type createHostRequest struct {
 	Note            string   `json:"note"`
 	Tags            []string `json:"tags"`
 	OfflineAfterSec int      `json:"offlineAfterSec"`
+	SSHHost         string   `json:"sshHost"`
+	SSHPort         int      `json:"sshPort"`
+	SSHUser         string   `json:"sshUser"`
+	SSHPassword     string   `json:"sshPassword"`
+	SSHPrivateKey   string   `json:"sshPrivateKey"`
 }
 
 func (s *Server) createHost(w http.ResponseWriter, r *http.Request) {
@@ -110,12 +116,53 @@ func (s *Server) createHost(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "服务器名称不能为空")
 		return
 	}
-	h, err := s.cfg.Hosts.Create(truncateRunes(req.Name, 128), req.Note, tagsToJSON(req.Tags), req.OfflineAfterSec)
+	ssh, err := s.buildHostSSH(req.SSHHost, req.SSHPort, req.SSHUser, req.SSHPassword, req.SSHPrivateKey)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	h, err := s.cfg.Hosts.Create(truncateRunes(req.Name, 128), req.Note, tagsToJSON(req.Tags), req.OfflineAfterSec, ssh)
 	if err != nil {
 		writeError(w, statusFor(err), "创建服务器失败")
 		return
 	}
 	writeJSON(w, http.StatusOK, hostJSON(h))
+}
+
+// buildHostSSH validates the optional SSH block and seals the credentials
+// before they reach storage. An empty SSH host means "not configured".
+func (s *Server) buildHostSSH(host string, port int, user, password, privateKey string) (storage.HostSSH, error) {
+	ssh := storage.HostSSH{
+		Host: strings.TrimSpace(host),
+		User: strings.TrimSpace(user),
+	}
+	if ssh.Host == "" {
+		return storage.HostSSH{}, nil
+	}
+	if ssh.User == "" {
+		return storage.HostSSH{}, errors.New("SSH 用户名不能为空")
+	}
+	if port == 0 {
+		port = 22
+	}
+	if port < 1 || port > 65535 {
+		return storage.HostSSH{}, errors.New("SSH 端口必须在 1 到 65535 之间")
+	}
+	if password == "" && privateKey == "" {
+		return storage.HostSSH{}, errors.New("SSH 密码和私钥至少填写一项")
+	}
+	ssh.Port = port
+	sealedPassword, err := s.secrets.Seal(password)
+	if err != nil {
+		return storage.HostSSH{}, errors.New("SSH 密码加密失败")
+	}
+	sealedKey, err := s.secrets.Seal(privateKey)
+	if err != nil {
+		return storage.HostSSH{}, errors.New("SSH 私钥加密失败")
+	}
+	ssh.Password = sealedPassword
+	ssh.PrivateKey = sealedKey
+	return ssh, nil
 }
 
 func (s *Server) getHost(w http.ResponseWriter, r *http.Request) {
@@ -450,6 +497,11 @@ func hostJSON(h *storage.Host) map[string]any {
 		"lastReportAt":     h.LastReportAt,
 		"firstSeenAt":      h.FirstSeenAt,
 		"note":             h.Note,
+		"sshHost":          h.SSHHost,
+		"sshPort":          h.SSHPort,
+		"sshUser":          h.SSHUser,
+		"hasSshPassword":   h.SSHPassword != "",
+		"hasSshPrivateKey": h.SSHPrivateKey != "",
 		"createdAt":        h.CreatedAt,
 		"updatedAt":        h.UpdatedAt,
 	}

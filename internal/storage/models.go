@@ -240,7 +240,7 @@ type MetricRule struct {
 	Name            string `gorm:"size:128;not null"`
 	HostID          *uint  `gorm:"index"` // nil = all hosts
 	Metric          string `gorm:"size:32;not null"`
-	Target          string `gorm:"size:255"` // e.g. mount point for disk_used_percent
+	Target          string `gorm:"size:255"`        // e.g. mount point for disk_used_percent
 	Operator        string `gorm:"size:2;not null"` // gt | ge | lt | le
 	Threshold       float64
 	DurationTicks   int    `gorm:"default:1"`
@@ -260,8 +260,8 @@ type License struct {
 	LicenseKey     string `gorm:"size:64;not null"`
 	Name           string `gorm:"size:128"` // operator memo
 	ValidUntil     time.Time
-	IsActive       bool   `gorm:"default:true"`
-	AppID          *uint  `gorm:"index"` // optional app binding for verify
+	IsActive       bool  `gorm:"default:true"`
+	AppID          *uint `gorm:"index"` // optional app binding for verify
 	LastVerifiedAt *time.Time
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
@@ -269,11 +269,11 @@ type License struct {
 
 // LicenseAudit records operator actions on licenses.
 type LicenseAudit struct {
-	ID          uint   `gorm:"primaryKey"`
-	Username    string `gorm:"size:64;index"`
-	Action      string `gorm:"size:32"`
-	MachineCode string `gorm:"size:128"`
-	Detail      string `gorm:"size:512"`
+	ID          uint      `gorm:"primaryKey"`
+	Username    string    `gorm:"size:64;index"`
+	Action      string    `gorm:"size:32"`
+	MachineCode string    `gorm:"size:128"`
+	Detail      string    `gorm:"size:512"`
 	CreatedAt   time.Time `gorm:"index"`
 }
 
@@ -299,8 +299,16 @@ type Host struct {
 	LastReportAt    *time.Time
 	FirstSeenAt     time.Time
 	Note            string `gorm:"size:1024"`
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
+	// SSH connection info recorded when the host is created. Password and
+	// private key are stored AES-GCM sealed (see webapi secrets); the API
+	// never returns them in plaintext.
+	SSHHost       string `gorm:"size:255"`
+	SSHPort       int    `gorm:"default:22"`
+	SSHUser       string `gorm:"size:128"`
+	SSHPassword   string `gorm:"size:1024"`
+	SSHPrivateKey string `gorm:"size:8192"`
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 
 // AgentKey authenticates one host's agent. Only the SHA-256 hash is stored;
@@ -320,8 +328,8 @@ type AgentKey struct {
 // (per-mount disk usage, per-nic rates) are kept as JSON text columns so a
 // single partition or nic can still be charted afterwards.
 type HostSnapshot struct {
-	ID          uint `gorm:"primaryKey"`
-	HostID      uint `gorm:"index:idx_snap_host_time,priority:1;not null"`
+	ID          uint      `gorm:"primaryKey"`
+	HostID      uint      `gorm:"index:idx_snap_host_time,priority:1;not null"`
 	Ts          time.Time `gorm:"index:idx_snap_host_time,priority:2;not null"`
 	CPUUsage    float64
 	CPUCores    int
@@ -345,8 +353,8 @@ type HostSnapshot struct {
 // HostProcess is one row of a host's top-N process sample. Rows are pruned
 // periodically with a shorter retention than snapshots.
 type HostProcess struct {
-	ID         uint `gorm:"primaryKey"`
-	HostID     uint `gorm:"index:idx_hproc_host_time,priority:1;not null"`
+	ID         uint      `gorm:"primaryKey"`
+	HostID     uint      `gorm:"index:idx_hproc_host_time,priority:1;not null"`
 	Ts         time.Time `gorm:"index:idx_hproc_host_time,priority:2;not null"`
 	PID        int32
 	Name       string `gorm:"size:255;index"`
@@ -361,12 +369,12 @@ type HostProcess struct {
 // HostService is one row of a host's OS-service sample. Same retention as
 // HostProcess.
 type HostService struct {
-	ID          uint `gorm:"primaryKey"`
-	HostID      uint `gorm:"index:idx_hsvc_host_time,priority:1;not null"`
+	ID          uint      `gorm:"primaryKey"`
+	HostID      uint      `gorm:"index:idx_hsvc_host_time,priority:1;not null"`
 	Ts          time.Time `gorm:"index:idx_hsvc_host_time,priority:2;not null"`
-	Name        string `gorm:"size:255;index"`
-	Description string `gorm:"size:512"`
-	ActiveState string `gorm:"size:32"`
+	Name        string    `gorm:"size:255;index"`
+	Description string    `gorm:"size:512"`
+	ActiveState string    `gorm:"size:32"`
 	IsActive    bool
 	Enabled     bool
 	MainPID     int32

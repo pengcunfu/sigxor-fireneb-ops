@@ -74,6 +74,7 @@ type Server struct {
 	static     http.Handler
 	limiter    *rateLimiter
 	loginGuard *loginGuard
+	secrets    *sshCipher
 }
 
 // New builds the server. The embedded UI is read once at startup.
@@ -84,6 +85,7 @@ func New(cfg Config) *Server {
 		started:    time.Now(),
 		limiter:    newRateLimiter(time.Minute, 300),
 		loginGuard: newLoginGuard(),
+		secrets:    newSSHCipher(cfg.JWTSecret),
 	}
 	sub, err := fs.Sub(web.FS, "dist")
 	if err != nil {

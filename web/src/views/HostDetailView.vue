@@ -11,6 +11,10 @@
           · {{ host.cpuCores }} 核 · {{ fmtSize(host.memTotal) }}
           · Agent {{ host.agentVersion || '—' }}
           · 最近上报 {{ relTime(host.lastReportAt) }}
+          <template v-if="host.sshHost">
+            · SSH {{ host.sshUser }}@{{ host.sshHost }}:{{ host.sshPort }}
+            （{{ host.hasSshPassword ? '密码' : '私钥' }}）
+          </template>
         </div>
       </div>
       <div class="detail-actions">

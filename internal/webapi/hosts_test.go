@@ -3,6 +3,7 @@ package webapi_test
 import (
 	"io"
 	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
@@ -207,5 +208,51 @@ func TestMetricRuleFiring(t *testing.T) {
 	events, _, _ = h.cfg.Events.ListPage(storage.EventFilter{Kind: storage.EventMetricResolved})
 	if len(events) != 1 {
 		t.Fatalf("resolved events = %d, want 1", len(events))
+	}
+}
+
+// TestCreateHostWithSSH checks that SSH info is accepted at creation, sealed
+// before storage, and never echoed back in plaintext.
+func TestCreateHostWithSSH(t *testing.T) {
+	h := newHarness(t)
+	token := h.login()
+
+	status, body := h.do("POST", "/api/hosts", token, map[string]any{
+		"name": "ssh-1", "sshHost": "10.0.0.12", "sshPort": 2222,
+		"sshUser": "root", "sshPassword": "s3cret",
+	})
+	if status != 200 {
+		t.Fatalf("create host: %d %v", status, body)
+	}
+	if body["sshHost"] != "10.0.0.12" || body["sshUser"] != "root" {
+		t.Fatalf("ssh fields not echoed correctly: %v", body)
+	}
+	if body["sshPort"] != float64(2222) || body["hasSshPassword"] != true || body["hasSshPrivateKey"] != false {
+		t.Fatalf("ssh metadata = %v", body)
+	}
+	if _, ok := body["sshPassword"]; ok {
+		t.Fatalf("ssh password must not be returned: %v", body)
+	}
+
+	var row storage.Host
+	if err := h.db.First(&row, uint(body["id"].(float64))).Error; err != nil {
+		t.Fatal(err)
+	}
+	if row.SSHPassword == "s3cret" || !strings.HasPrefix(row.SSHPassword, "v1:") {
+		t.Fatalf("password not sealed: %q", row.SSHPassword)
+	}
+
+	// A partial SSH block is rejected.
+	status, _ = h.do("POST", "/api/hosts", token, map[string]any{
+		"name": "ssh-2", "sshHost": "10.0.0.13", "sshUser": "root",
+	})
+	if status != 400 {
+		t.Fatalf("missing credentials must be rejected, got %d", status)
+	}
+
+	// Omitting SSH entirely stays valid for agent-only hosts.
+	status, _ = h.do("POST", "/api/hosts", token, map[string]any{"name": "agent-only"})
+	if status != 200 {
+		t.Fatalf("agent-only host create = %d", status)
 	}
 }

@@ -694,7 +694,7 @@ Content-Type: application/json
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET/POST | `/api/hosts` | 列表（`status`、`q`、分页）/ 新建（返回后需再生成 agent key） |
+| GET/POST | `/api/hosts` | 列表（`status`、`q`、分页）/ 新建（可携带 SSH 字段，返回后需再生成 agent key） |
 | GET/PATCH/DELETE | `/api/hosts/{id}` | 详情（含 `latestSnapshot`）/ 改名打标签调阈值 / 停用（历史保留） |
 | GET/POST | `/api/hosts/{id}/keys` | agent 密钥列表 / 生成（明文只返回一次，字段 `key`） |
 | DELETE | `/api/hosts/{id}/keys/{keyId}` | 吊销密钥 |
@@ -705,7 +705,12 @@ Content-Type: application/json
 
 主机字段：`machineId`、`hostname`、`name`、`os`、`osVersion`、`arch`、`agentVersion`、
 `publicIp`、`cpuCores`、`memTotal`、`tags`、`enabled`、`status`（`online|offline|unknown`）、
-`offlineAfterSec`（≥30 或 0 跟随默认 120）、`lastReportAt`。
+`offlineAfterSec`（≥30 或 0 跟随默认 120）、`lastReportAt`、`sshHost`、`sshPort`、`sshUser`、
+`hasSshPassword`、`hasSshPrivateKey`。
+
+新建时可传 `sshHost`、`sshPort`（默认 22）、`sshUser`、`sshPassword`、`sshPrivateKey`。
+填写 `sshHost` 时 `sshUser` 必填，`sshPassword` 与 `sshPrivateKey` 至少填一项；密码与私钥
+以 AES-GCM 加密保存，接口只返回 `hasSshPassword` / `hasSshPrivateKey`，不回传明文。
 
 ### 4.9 指标告警规则
 

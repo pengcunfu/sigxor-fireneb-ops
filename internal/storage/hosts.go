@@ -23,11 +23,25 @@ type HostStore struct{ db *gorm.DB }
 
 func NewHostStore(db *gorm.DB) *HostStore { return &HostStore{db: db} }
 
+// HostSSH is the SSH connection info captured when a host is created.
+// Password/PrivateKey are already sealed by the caller; the store never
+// handles plaintext credentials.
+type HostSSH struct {
+	Host       string
+	Port       int
+	User       string
+	Password   string
+	PrivateKey string
+}
+
 // Create registers a host manually (before its agent ever reports). The agent
 // fills in the machine fingerprint on first contact.
-func (s *HostStore) Create(name, note, tags string, offlineAfterSec int) (*Host, error) {
+func (s *HostStore) Create(name, note, tags string, offlineAfterSec int, ssh HostSSH) (*Host, error) {
 	if offlineAfterSec != 0 && offlineAfterSec < 30 {
 		return nil, ErrInvalid
+	}
+	if ssh.Host != "" && ssh.Port == 0 {
+		ssh.Port = 22
 	}
 	h := &Host{
 		Name:            name,
@@ -38,6 +52,11 @@ func (s *HostStore) Create(name, note, tags string, offlineAfterSec int) (*Host,
 		Enabled:         true,
 		Status:          HostUnknown,
 		OfflineAfterSec: offlineAfterSec,
+		SSHHost:         ssh.Host,
+		SSHPort:         ssh.Port,
+		SSHUser:         ssh.User,
+		SSHPassword:     ssh.Password,
+		SSHPrivateKey:   ssh.PrivateKey,
 		FirstSeenAt:     time.Now().UTC(),
 	}
 	if err := s.db.Create(h).Error; err != nil {

@@ -68,13 +68,39 @@
       @current-change="load"
     />
 
-    <el-dialog v-model="createOpen" title="新建服务器" width="480px">
+    <el-dialog v-model="createOpen" title="新建服务器" width="520px">
       <el-form label-position="top">
         <el-form-item label="名称" required>
           <el-input v-model="form.name" placeholder="例如 web-1" />
         </el-form-item>
         <el-form-item label="标签">
           <el-input v-model="form.tags" placeholder="逗号分隔，例如 prod,internal" />
+        </el-form-item>
+        <el-form-item label="SSH 地址" required>
+          <el-input v-model="form.sshHost" placeholder="例如 10.0.0.12 或 web-1.example.com" />
+        </el-form-item>
+        <el-form-item label="SSH 端口">
+          <el-input-number v-model="form.sshPort" :min="1" :max="65535" />
+        </el-form-item>
+        <el-form-item label="SSH 用户名" required>
+          <el-input v-model="form.sshUser" placeholder="例如 root" />
+        </el-form-item>
+        <el-form-item label="SSH 认证方式">
+          <el-radio-group v-model="form.sshAuth">
+            <el-radio value="password">密码</el-radio>
+            <el-radio value="key">私钥</el-radio>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item v-if="form.sshAuth === 'password'" label="SSH 密码" required>
+          <el-input v-model="form.sshPassword" type="password" show-password autocomplete="new-password" />
+        </el-form-item>
+        <el-form-item v-else label="SSH 私钥" required>
+          <el-input
+            v-model="form.sshPrivateKey"
+            type="textarea"
+            :rows="5"
+            placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"
+          />
         </el-form-item>
         <el-form-item label="掉线判定秒数">
           <el-input-number v-model="form.offlineAfterSec" :min="30" :step="30" />
@@ -83,6 +109,7 @@
         <el-form-item label="备注">
           <el-input v-model="form.note" type="textarea" :rows="2" />
         </el-form-item>
+        <div class="form-hint">SSH 密码和私钥加密后保存，接口不会回传明文。</div>
       </el-form>
       <template #footer>
         <el-button @click="createOpen = false">取消</el-button>
@@ -141,7 +168,19 @@ const query = ref('')
 
 const createOpen = ref(false)
 const creating = ref(false)
-const form = ref({ name: '', tags: '', offlineAfterSec: 120, note: '' })
+const emptyForm = () => ({
+  name: '',
+  tags: '',
+  offlineAfterSec: 120,
+  note: '',
+  sshHost: '',
+  sshPort: 22,
+  sshUser: '',
+  sshAuth: 'password',
+  sshPassword: '',
+  sshPrivateKey: '',
+})
+const form = ref(emptyForm())
 
 const keyOpen = ref(false)
 const keys = ref([])
@@ -175,21 +214,43 @@ function goDetail(row) {
 }
 
 async function create() {
-  if (!form.value.name.trim()) {
+  const f = form.value
+  if (!f.name.trim()) {
     ElMessage.warning('请填写名称')
+    return
+  }
+  if (!f.sshHost.trim()) {
+    ElMessage.warning('请填写 SSH 地址')
+    return
+  }
+  if (!f.sshUser.trim()) {
+    ElMessage.warning('请填写 SSH 用户名')
+    return
+  }
+  if (f.sshAuth === 'password' && !f.sshPassword) {
+    ElMessage.warning('请填写 SSH 密码')
+    return
+  }
+  if (f.sshAuth === 'key' && !f.sshPrivateKey.trim()) {
+    ElMessage.warning('请填写 SSH 私钥')
     return
   }
   creating.value = true
   try {
-    const tags = form.value.tags.split(',').map((t) => t.trim()).filter(Boolean)
+    const tags = f.tags.split(',').map((t) => t.trim()).filter(Boolean)
     const created = await api.post('/api/hosts', {
-      name: form.value.name.trim(),
+      name: f.name.trim(),
       tags,
-      offlineAfterSec: form.value.offlineAfterSec,
-      note: form.value.note,
+      offlineAfterSec: f.offlineAfterSec,
+      note: f.note,
+      sshHost: f.sshHost.trim(),
+      sshPort: f.sshPort,
+      sshUser: f.sshUser.trim(),
+      sshPassword: f.sshAuth === 'password' ? f.sshPassword : '',
+      sshPrivateKey: f.sshAuth === 'key' ? f.sshPrivateKey : '',
     })
     createOpen.value = false
-    form.value = { name: '', tags: '', offlineAfterSec: 120, note: '' }
+    form.value = emptyForm()
     await openKeys(created)
     load()
   } catch (err) {
