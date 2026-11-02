@@ -147,7 +147,6 @@ async function doLogout() {
   display: flex;
   flex-direction: column;
   background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
-  border-right: 1px solid var(--db-border-soft);
   position: sticky;
   top: 0;
   height: 100vh;

@@ -41,7 +41,7 @@ CONFIG    ?= config.yaml
 # ============================================================
 .DEFAULT_GOAL := help
 
-.PHONY: help build run dist agent agent-dist clean web web-dev
+.PHONY: help build run dist agent agent-dist clean web build-web
 
 help:
 	@echo "$(BINARY) - available commands"
@@ -50,13 +50,13 @@ help:
 	@echo "  make run         Build, then start with $(CONFIG)"
 	@echo "  make agent       Build bin/agent$(GOEXE) (local platform)"
 	@echo "  make agent-dist  Cross-compile $(words $(AGENT_PLATFORMS)) agent targets into dist/"
-	@echo "  make web         Build the Vue admin UI into web/dist (needs Node)"
-	@echo "  make web-dev     Run the Vite dev server on :5173"
+	@echo "  make web         Run the Vite dev server on :5173 (needs Node)"
+	@echo "  make build-web   Build the Vue admin UI into web/dist"
 	@echo "  make dist        Cross-compile $(words $(PLATFORMS)) linux targets into dist/"
 	@echo "  make clean       Remove bin/ and dist/"
 	@echo ""
 	@echo "  Tests: type 'go test ./...' directly."
-	@echo "  UI changes: run make web before make build/dist."
+	@echo "  UI changes: run make build-web before make build/dist."
 	@echo "  First run: cp config.yaml.example config.yaml && cp agent.example.yaml agent.yaml"
 
 build:
@@ -66,15 +66,17 @@ build:
 run: build
 	@./$(BIN) -config $(CONFIG)
 
+# Dev server with HMR. /api is proxied to a running databak instance on
+# :8095 (override with DATABAK_DEV_URL).
+web:
+	@cd web && npm run dev
+
 # Rebuild the embedded UI. The built web/dist is committed so a plain
 # `go build` never needs Node, but rerun this after editing web/src.
-web:
+build-web:
 	@cd web && npm ci --silent
 	@cd web && npm run build
 	@echo "[ok] web/dist"
-
-web-dev:
-	@cd web && npm run dev
 
 dist:
 	@rm -rf dist && mkdir -p dist
