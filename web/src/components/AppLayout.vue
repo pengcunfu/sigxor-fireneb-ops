@@ -59,6 +59,11 @@
           <el-icon><Document /></el-icon>
           <span v-if="!collapsed">文档</span>
         </a>
+        <span
+          v-if="!collapsed && version"
+          class="app-version"
+          :title="`Fireneb Ops v${version}`"
+        >v{{ version }}</span>
       </div>
     </el-aside>
 
@@ -109,15 +114,25 @@ import {
   Warning,
 } from '@element-plus/icons-vue'
 import { logout, store } from '../store'
+import { api } from '../api'
 
 const DEFAULT_SITE_NAME = '炎序星图一体化运维中心'
 
 const route = useRoute()
 const router = useRouter()
 const collapsed = ref(window.innerWidth < 900)
+const version = ref('')
 
-onMounted(() => {
+onMounted(async () => {
   if (!store.siteName) store.siteName = DEFAULT_SITE_NAME
+  if (!version.value) {
+    try {
+      const health = await api.get('/api/health')
+      version.value = health.version || ''
+    } catch {
+      // The version badge is optional; ignore transient failures.
+    }
+  }
 })
 
 const activeMenu = computed(() => {
@@ -222,17 +237,31 @@ async function doLogout() {
   margin-top: auto;
   padding: 12px 12px 18px;
   border-top: 1px solid var(--db-border-soft);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .docs-link {
   display: flex;
   align-items: center;
   justify-content: center;
+  flex: 1;
   gap: 8px;
   padding: 8px 10px;
   border-radius: 8px;
   color: var(--db-muted);
   font-size: 13px;
+}
+
+.app-version {
+  flex: 0 0 auto;
+  padding-right: 4px;
+  color: var(--db-muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
 }
 
 .docs-link:hover {

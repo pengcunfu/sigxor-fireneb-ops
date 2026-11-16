@@ -111,6 +111,23 @@ func (f *fakeSSHServer) handleSession(ch ssh.Channel, requests <-chan *ssh.Reque
 			f.cmds = append(f.cmds, cmd)
 			f.mu.Unlock()
 
+			if strings.Contains(cmd, "mv -f ") {
+				fields := strings.Fields(cmd)
+				for i := 0; i+3 < len(fields); i++ {
+					if fields[i] == "mv" && fields[i+1] == "-f" {
+						src, dst := fields[i+2], fields[i+3]
+						f.mu.Lock()
+						if data, ok := f.files[src]; ok {
+							f.files[dst] = data
+							delete(f.files, src)
+						}
+						f.mu.Unlock()
+						f.exit(ch, 0)
+						return
+					}
+				}
+			}
+
 			if i := strings.Index(cmd, "tee "); i >= 0 {
 				dst := strings.TrimSpace(strings.SplitN(cmd[i+4:], " ", 2)[0])
 				data, _ := io.ReadAll(ch)

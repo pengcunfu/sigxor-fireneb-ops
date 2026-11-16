@@ -33,7 +33,9 @@ endif
 BINARY := databak
 GOEXE  := $(shell go env GOEXE)
 BIN    := bin/$(BINARY)$(GOEXE)
-VERSION := $(shell git describe --tags --always 2>/dev/null || echo dev)
+# Release version shared by the server, desktop app and bundled agents.
+# Bump the VERSION file (or pass VERSION=x.y.z) before a release.
+VERSION ?= $(shell cat VERSION 2>/dev/null || echo dev)
 
 PLATFORMS := linux/amd64 linux/arm64
 AGENT_PLATFORMS := windows/amd64 linux/amd64 linux/arm64 darwin/arm64
@@ -70,7 +72,7 @@ help:
 	@echo "  First run: cp config.yaml.example config.yaml && cp agent.example.yaml agent.yaml"
 
 build:
-	@go build -trimpath -o $(BIN) ./cmd/databak
+	@go build -trimpath -ldflags "-X main.version=$(VERSION)" -o $(BIN) ./cmd/databak
 	@echo "[ok] built $(BIN)"
 
 run: build
@@ -93,7 +95,7 @@ dist:
 	@for p in $(PLATFORMS); do \
 		os=$${p%/*}; arch=$${p#*/}; \
 		out=dist/$(BINARY)-$$os-$$arch; \
-		GOOS=$$os GOARCH=$$arch CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$$(git describe --tags --always 2>/dev/null || echo dev)" -o $$out ./cmd/databak || exit 1; \
+		GOOS=$$os GOARCH=$$arch CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$(VERSION)" -o $$out ./cmd/databak || exit 1; \
 		echo "[ok] $$out"; \
 	done
 
@@ -129,7 +131,7 @@ desktop-agents:
 	done
 
 agent:
-	@go build -trimpath -ldflags "-s -w -X main.version=$$(git describe --tags --always 2>/dev/null || echo dev)" -o bin/fireneb-ops-agent$(GOEXE) ./cmd/agent
+	@go build -trimpath -ldflags "-s -w -X main.version=$(VERSION)" -o bin/fireneb-ops-agent$(GOEXE) ./cmd/agent
 	@echo "[ok] built bin/fireneb-ops-agent$(GOEXE)"
 
 agent-dist:
@@ -137,8 +139,7 @@ agent-dist:
 	@for p in $(AGENT_PLATFORMS); do \
 		os=$${p%/*}; arch=$${p#*/}; \
 		ext=$$( [ "$$os" = "windows" ] && echo .exe || echo "" ); \
-		ver=$$(git describe --tags --always 2>/dev/null || echo dev); \
-		ver=$${ver#v}; \
+		ver=$$(echo $(VERSION) | sed 's/^v//'); \
 		out=dist/fireneb-ops-agent-$$ver-$$os-$$arch$$ext; \
 		GOOS=$$os GOARCH=$$arch CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$$ver" -o $$out ./cmd/agent || exit 1; \
 		echo "[ok] $$out"; \

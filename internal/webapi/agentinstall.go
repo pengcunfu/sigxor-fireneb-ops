@@ -216,11 +216,17 @@ func (s *Server) installAgent(w http.ResponseWriter, r *http.Request) {
 		fail("创建目录", err)
 		return
 	}
-	if err := runner.upload(binaryPath, agentBinary); err != nil {
+	// Upload to a staging path and rename into place. The old agent may still
+	// be running from /usr/local/bin/fireneb-ops-agent; writing that path
+	// directly fails with ETXTBSY on Linux, while rename replaces the inode
+	// and lets systemd restart pick up the new binary.
+	staging := agentBinary + ".new"
+	if err := runner.upload(binaryPath, staging); err != nil {
 		fail("上传二进制", err)
 		return
 	}
-	if _, err := runner.runPrivileged(fmt.Sprintf("chmod 0755 %s && chown root:root %s", agentBinary, agentBinary)); err != nil {
+	if _, err := runner.runPrivileged(fmt.Sprintf(
+		"chmod 0755 %s && chown root:root %s && mv -f %s %s", staging, staging, staging, agentBinary)); err != nil {
 		fail("上传二进制", err)
 		return
 	}
@@ -324,8 +330,16 @@ func (r *sshRunner) upload(src, dst string) error {
 		return err
 	}
 	defer f.Close()
-	_, err = r.runPrivilegedInput("tee "+dst+" > /dev/null", f)
-	return err
+	out, err := r.runPrivilegedInput("tee "+dst+" > /dev/null", f)
+	if err != nil {
+		// CombinedOutput carries the real reason (for example ETXTBSY or a
+		// full disk); surface it in the install step instead of a bare exit 1.
+		if detail := truncateOutput(out); detail != "" {
+			return fmt.Errorf("%w: %s", err, detail)
+		}
+		return err
+	}
+	return nil
 }
 
 func (r *sshRunner) writeFile(dst string, data []byte, mode os.FileMode) error {
