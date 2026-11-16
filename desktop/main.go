@@ -12,12 +12,15 @@ import (
 	"context"
 	"encoding/json"
 	"flag"
+	"fmt"
 	"html"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -47,7 +50,7 @@ func main() {
 	}
 
 	cfg := config.Defaults()
-	cfg.Listen = "127.0.0.1:0"
+	cfg.Listen = chooseListenAddr(dataDir)
 	cfg.DataDir = dataDir
 	cfg.DBPath = filepath.Join(dataDir, "databak.db")
 	cfg.LogLevel = "info"
@@ -60,7 +63,11 @@ func main() {
 	if err := cfg.Validate(); err != nil {
 		startErr = err
 	} else {
-		inst, startErr = app.Start(ctx, &cfg, app.Options{Version: version, Desktop: true})
+		inst, startErr = app.Start(ctx, &cfg, app.Options{
+			Version:    version,
+			Desktop:    true,
+			SessionTTL: 30 * 24 * time.Hour,
+		})
 	}
 	if startErr != nil {
 		slog.Error("desktop start", "err", startErr)
@@ -116,6 +123,51 @@ func resolveDataDir(explicit string) string {
 		return "./data"
 	}
 	return filepath.Join(base, "FirenebOps", "data")
+}
+
+// chooseListenAddr keeps the WebView origin stable across launches.
+//
+// localStorage (including the login token) and cookies are scoped by origin,
+// so a new random port on every launch would force a fresh login. The chosen
+// port is saved in the data directory and reused. If another instance already
+// holds it, a temporary port is used and the saved value is kept for the next
+// normal launch.
+func chooseListenAddr(dataDir string) string {
+	portFile := filepath.Join(dataDir, "listen_port")
+	if b, err := os.ReadFile(portFile); err == nil {
+		if port, err := strconv.Atoi(strings.TrimSpace(string(b))); err == nil && port >= 1024 && port <= 65535 {
+			if loopbackPortFree(port) {
+				return fmt.Sprintf("127.0.0.1:%d", port)
+			}
+			return randomLoopbackAddr()
+		}
+	}
+
+	addr := randomLoopbackAddr()
+	if host, port, err := net.SplitHostPort(addr); err == nil && host != "" {
+		if err := os.MkdirAll(dataDir, 0o755); err == nil {
+			_ = os.WriteFile(portFile, []byte(port), 0o600)
+		}
+	}
+	return addr
+}
+
+func randomLoopbackAddr() string {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return "127.0.0.1:0"
+	}
+	defer ln.Close()
+	return ln.Addr().String()
+}
+
+func loopbackPortFree(port int) bool {
+	ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+	if err != nil {
+		return false
+	}
+	_ = ln.Close()
+	return true
 }
 
 // setupLogging mirrors logs to %APPDATA%\FirenebOps\data\logs. A GUI build has

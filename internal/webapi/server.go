@@ -56,6 +56,10 @@ type Config struct {
 	DataDir        string
 	CORSOrigins    []string
 	Defaults       Defaults
+	// SessionTTL is the admin login lifetime. Zero keeps the 24 hour default.
+	// The desktop app uses a long TTL so reopening the app does not force a
+	// fresh login.
+	SessionTTL time.Duration
 
 	// Desktop turns on the desktop-specific agent flow: installs receive the
 	// reverse-tunnel URL instead of the request origin. AgentServerURL and
@@ -89,7 +93,7 @@ type Server struct {
 func New(cfg Config) *Server {
 	s := &Server{
 		cfg:        cfg,
-		tokens:     newTokenManager(cfg.JWTSecret),
+		tokens:     newTokenManager(cfg.JWTSecret, cfg.SessionTTL),
 		started:    time.Now(),
 		limiter:    newRateLimiter(time.Minute, 300),
 		loginGuard: newLoginGuard(),

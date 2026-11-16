@@ -190,6 +190,10 @@ for (const [name, route, shell, content] of routes) {
 
 // The storage card must be present and explain the direct-upload mode.
 await navigate(BASE + '/settings', '.app-shell')
+await evalJS(
+  `[...document.querySelectorAll('.el-tabs__item')].find((el) => el.textContent.includes('备份存储'))?.click()`,
+)
+await sleep(300)
 const storageText = await evalJS(`document.body.innerText`)
 if (!storageText.includes('备份存储') || !storageText.includes('保存存储配置')) {
   throw new Error('settings storage card missing')
@@ -214,7 +218,9 @@ await evalJS(`localStorage.clear()`)
 await send('Page.navigate', { url: BASE + '/docs/api' })
 await waitFor(async () => evalJS(`!!document.querySelector('.docs-shell .markdown-body')`))
 const docsPublic = await evalJS(`document.querySelector('.markdown-body').innerText.slice(0, 200)`)
-if (!docsPublic.includes('炎序星图一体化运维中心 API')) throw new Error('public docs did not render')
+if (!docsPublic.includes('炎序星图一体化运维中心') || !docsPublic.includes('API 文档')) {
+  throw new Error('public docs did not render')
+}
 console.log('PASS docs render without login')
 
 // With no session, /overview must bounce back to the login form.

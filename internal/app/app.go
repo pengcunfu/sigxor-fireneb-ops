@@ -42,6 +42,9 @@ type Options struct {
 	// Desktop enables the reverse SSH tunnel and seeds the embedded agent
 	// binaries into <data_dir>/updates.
 	Desktop bool
+	// SessionTTL overrides the admin login lifetime. Zero keeps the web
+	// default (24 hours); the desktop uses 30 days.
+	SessionTTL time.Duration
 }
 
 // Instance is one running platform process.
@@ -231,6 +234,7 @@ func Start(parent context.Context, cfg *config.Config, opts Options) (*Instance,
 		MaxUploadBytes: cfg.MaxUploadBytes,
 		DataDir:        cfg.DataDir,
 		CORSOrigins:    cfg.CORSOrigins,
+		SessionTTL:     opts.SessionTTL,
 		Defaults: webapi.Defaults{
 			RetentionCount:      cfg.Retention.DefaultCount,
 			RetentionDays:       cfg.Retention.DefaultDays,

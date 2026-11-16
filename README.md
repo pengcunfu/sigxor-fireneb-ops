@@ -92,9 +92,13 @@ make web        # Vite 开发服务器，默认代理 /api 到 127.0.0.1:8095
 数据转发回本机，因此桌面电脑即使位于 NAT 后面也能收到监控数据。
 
 ```bash
-make desktop
+make pc       # 开发模式：wails dev，Go 热重载 + DevTools
+make desktop  # 正式构建
 # 产物：desktop/build/bin/fireneb-ops.exe
 ```
+
+`make pc` 使用 `localhost:34117` 作为 Wails 开发服务器端口，避免与本机其他 Wails 项目冲突。
+修改前端后先执行 `make build-web`，再刷新桌面窗口。
 
 前置：Go 1.24+、Node.js 20+、[Wails CLI](https://wails.io/docs/gettingstarted/installation)（`wails doctor` 通过）、
 Windows 需 WebView2 Runtime（Win11 自带）。
@@ -110,6 +114,8 @@ Windows 需 WebView2 Runtime（Win11 自带）。
 
 - 内嵌 HTTP 服务只监听 `127.0.0.1` 的随机端口，WebView 加载该地址；登录、SPA 路由、下载和
   WebSocket SSH 终端与网页版完全一致。
+- 本地端口首次启动后固定写入 `<数据目录>/listen_port` 并在后续启动复用，保证 WebView 的
+  localStorage 来源稳定；登录有效期 30 天，关闭再打开桌面版不需要重新登录。
 - 登记服务器时填写 SSH 密码或私钥；桌面版会持续维护到该服务器的 SSH 反向隧道，并在
   “服务器详情”页显示隧道状态（连接中 / 已连接 / 连接失败）。
 - 远程安装 agent 时会自动写入 `server_url: http://127.0.0.1:18095`，无需手工上传安装包

@@ -4,6 +4,8 @@
     <el-alert v-else-if="error" type="error" :closable="false" show-icon :title="error" />
 
     <template v-else>
+      <el-tabs v-model="activeTab" class="settings-tabs">
+        <el-tab-pane label="基础设置" name="general">
       <el-form label-position="top" class="settings-form">
         <el-card shadow="never" class="panel-card">
           <template #header><span class="panel-title">站点</span></template>
@@ -76,6 +78,14 @@
           <el-alert type="info" :closable="false" show-icon title="0 表示永久保留。备份文件的保留策略按应用单独配置。" />
         </el-card>
 
+      </el-form>
+      <div class="save-row">
+        <el-button type="primary" :loading="savingSettings" @click="saveSettings">保存设置</el-button>
+      </div>
+        </el-tab-pane>
+
+        <el-tab-pane label="应用与 Agent" name="apps">
+      <el-form label-position="top" class="settings-form">
         <el-card shadow="never" class="panel-card">
           <template #header><span class="panel-title">上传限制</span></template>
           <el-form-item label="单文件上限（字节）">
@@ -157,7 +167,9 @@
       <div class="save-row">
         <el-button type="primary" :loading="savingSettings" @click="saveSettings">保存设置</el-button>
       </div>
+        </el-tab-pane>
 
+        <el-tab-pane label="备份存储" name="storage">
       <el-form label-position="top" class="settings-form">
         <el-card shadow="never" class="panel-card">
           <template #header>
@@ -301,7 +313,9 @@
           />
         </el-card>
       </el-form>
+        </el-tab-pane>
 
+        <el-tab-pane label="账号安全" name="security">
       <el-card shadow="never" class="panel-card">
         <template #header><span class="panel-title">修改密码</span></template>
         <el-form label-position="top">
@@ -325,7 +339,9 @@
           <el-button :loading="savingPassword" @click="changePassword">修改密码</el-button>
         </el-form>
       </el-card>
+        </el-tab-pane>
 
+        <el-tab-pane label="接口与文档" name="docs">
       <el-card shadow="never" class="panel-card">
         <template #header><span class="panel-title">接口与文档</span></template>
         <div class="doc-links">
@@ -346,6 +362,8 @@
           开放 API 使用 <span class="mono">X-API-Key</span> 认证；管理 API 使用登录后的 JWT。
         </div>
       </el-card>
+        </el-tab-pane>
+      </el-tabs>
     </template>
   </div>
 </template>
@@ -360,6 +378,7 @@ import { fmtSize } from '../utils'
 
 const loading = ref(true)
 const error = ref('')
+const activeTab = ref('general')
 
 const settingsForm = reactive({
   site_name: '炎序星图一体化运维中心',
@@ -618,6 +637,10 @@ async function changePassword() {
 </script>
 
 <style scoped>
+.settings-tabs :deep(.el-tabs__content) {
+  overflow: visible;
+}
+
 .settings-form {
   max-width: 1080px;
 }

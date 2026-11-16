@@ -24,7 +24,6 @@
             show-password
             autocomplete="current-password"
             placeholder="请输入密码"
-            @keyup.enter="submit"
           >
             <template #prefix><el-icon><Lock /></el-icon></template>
           </el-input>
@@ -79,11 +78,12 @@ const rules = {
 }
 
 async function submit() {
-  const valid = await formRef.value?.validate().catch(() => false)
-  if (!valid) return
+  if (loading.value) return
   loading.value = true
   error.value = ''
   try {
+    const valid = await formRef.value?.validate().catch(() => false)
+    if (!valid) return
     await login(form.username.trim(), form.password)
     applyTitle()
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/overview'

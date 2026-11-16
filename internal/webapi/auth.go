@@ -33,8 +33,11 @@ type tokenManager struct {
 	ttl    time.Duration
 }
 
-func newTokenManager(secret string) *tokenManager {
-	return &tokenManager{secret: []byte(secret), ttl: 24 * time.Hour}
+func newTokenManager(secret string, ttl time.Duration) *tokenManager {
+	if ttl <= 0 {
+		ttl = 24 * time.Hour
+	}
+	return &tokenManager{secret: []byte(secret), ttl: ttl}
 }
 
 func (t *tokenManager) issue(adminID uint, username string) (string, error) {

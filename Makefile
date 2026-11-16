@@ -44,17 +44,19 @@ CONFIG    ?= config.yaml
 # still compiles before the first desktop build.
 AGENT_EMBED_DIR := internal/agentdist/bin
 DESKTOP_BIN     := desktop/build/bin/fireneb-ops$(GOEXE)
+WEB_INDEX       := web/dist/index.html
 
 # ============================================================
 .DEFAULT_GOAL := help
 
-.PHONY: help build run dist agent agent-dist clean web build-web desktop desktop-agents
+.PHONY: help build run dist agent agent-dist clean web build-web pc desktop desktop-agents
 
 help:
 	@echo "$(BINARY) - available commands"
 	@echo ""
 	@echo "  make build          Build $(BIN)"
 	@echo "  make run            Build, then start with $(CONFIG)"
+	@echo "  make pc             Run the desktop app with 'wails dev' (hot reload)"
 	@echo "  make desktop        Build the Wails desktop app into $(DESKTOP_BIN)"
 	@echo "  make agent          Build bin/fireneb-ops-agent$(GOEXE) (local platform)"
 	@echo "  make agent-dist     Cross-compile $(words $(AGENT_PLATFORMS)) agent targets into dist/"
@@ -64,7 +66,7 @@ help:
 	@echo "  make clean          Remove bin/, dist/ and desktop build output"
 	@echo ""
 	@echo "  Tests: type 'go test ./...' directly."
-	@echo "  UI changes: run make build-web before make build/dist/desktop."
+	@echo "  UI changes: run make build-web before make build/dist/desktop/pc."
 	@echo "  First run: cp config.yaml.example config.yaml && cp agent.example.yaml agent.yaml"
 
 build:
@@ -94,6 +96,17 @@ dist:
 		GOOS=$$os GOARCH=$$arch CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$$(git describe --tags --always 2>/dev/null || echo dev)" -o $$out ./cmd/databak || exit 1; \
 		echo "[ok] $$out"; \
 	done
+
+# Desktop development: 'wails dev' with Go hot reload and devtools.
+# The embedded UI and agent builds are prerequisites so a fresh clone works.
+# After editing web/src, run 'make build-web' and reload the window.
+pc: $(WEB_INDEX) desktop-agents
+	@cd desktop && wails dev -m -skipbindings -s -skipembedcreate -devserver localhost:34117
+
+# web/dist is git-ignored. Build it on demand instead of making every
+# desktop target reinstall node_modules.
+$(WEB_INDEX):
+	@$(MAKE) build-web
 
 # Build the Wails desktop app. Steps:
 #   1. compile the Vue admin UI into web/dist (embedded by web/embed.go)
