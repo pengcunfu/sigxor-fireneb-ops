@@ -1,7 +1,62 @@
-// Package agentproto defines the payload the monitoring agent POSTs to
-// /api/v1/agent/report. The package is shared by the agent (cmd/agent) and the
-// server so the wire format can never drift between the two binaries.
+// Package agentproto defines the wire format between the monitoring agent and
+// the platform. Reports travel over a WebSocket at /api/v1/agent/ws; the same
+// structs are shared by the agent (cmd/agent) and the server so the protocol
+// can never drift between the two binaries.
 package agentproto
+
+// WebSocket message types. Control frames (ping/pong) are handled by the
+// WebSocket layer; these are JSON application messages.
+const (
+	WSHello    = "hello"
+	WSHelloAck = "hello_ack"
+	WSReport   = "report"
+	WSAck      = "ack"
+	WSConfig   = "config"
+	WSError    = "error"
+)
+
+// WSMessage is one WebSocket frame. Type selects the populated field:
+// hello → Hello, report → Report, ack/hello_ack → Ack, config → Config,
+// error → Error. ID correlates a report with its ack.
+type WSMessage struct {
+	Type   string  `json:"type"`
+	ID     string  `json:"id,omitempty"`
+	Hello  *Hello  `json:"hello,omitempty"`
+	Report *Report `json:"report,omitempty"`
+	Ack    *Ack    `json:"ack,omitempty"`
+	Config *Config `json:"config,omitempty"`
+	Error  string  `json:"error,omitempty"`
+}
+
+// Hello is sent once after the socket opens, before the first report.
+type Hello struct {
+	MachineID    string `json:"machineId"`
+	Hostname     string `json:"hostname,omitempty"`
+	OS           string `json:"os,omitempty"`
+	OSVersion    string `json:"osVersion,omitempty"`
+	Arch         string `json:"arch,omitempty"`
+	AgentVersion string `json:"agentVersion,omitempty"`
+}
+
+// Ack confirms a hello or report. Transition is non-empty when the host
+// changed state (online/offline).
+type Ack struct {
+	OK         bool   `json:"ok"`
+	HostID     uint   `json:"hostId,omitempty"`
+	Status     string `json:"status,omitempty"`
+	Transition string `json:"transition,omitempty"`
+	Error      string `json:"error,omitempty"`
+}
+
+// Config lets the platform push collection overrides. Zero fields mean
+// "keep the agent's local value".
+type Config struct {
+	IntervalSec        int   `json:"intervalSec,omitempty"`
+	ProcessIntervalSec int   `json:"processIntervalSec,omitempty"`
+	ServiceIntervalSec int   `json:"serviceIntervalSec,omitempty"`
+	ProcessTopN        int   `json:"processTopN,omitempty"`
+	ServerTime         int64 `json:"serverTime,omitempty"`
+}
 
 // Report is the full payload of one agent report: host identity plus one
 // snapshot and the latest process/service samples.
@@ -60,7 +115,7 @@ type DiskIORate struct {
 
 // NetRate is a per-nic rate since the previous sample.
 type NetRate struct {
-	Name string  `json:"name"`
+	Name  string  `json:"name"`
 	RxBps float64 `json:"rxBps"`
 	TxBps float64 `json:"txBps"`
 }

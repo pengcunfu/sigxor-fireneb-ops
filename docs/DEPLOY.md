@@ -171,6 +171,12 @@ journalctl -u databak -f
 ## 5. Nginx
 
 ```nginx
+# WebSocket：agent 上报长连接与浏览器 SSH 终端
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
 server {
     listen 443 ssl http2;
     server_name bak.example.com;
@@ -187,6 +193,9 @@ server {
     location / {
         proxy_pass http://127.0.0.1:8095;
         proxy_http_version 1.1;
+        # agent 走 /api/v1/agent/ws，浏览器 SSH 终端走 /api/hosts/{id}/terminal
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
@@ -194,8 +203,10 @@ server {
 }
 ```
 
-Caddy 需要相应调大请求体与超时。使用 COS 直传时，备份文件只经过 presign / complete
-两个小请求，不受上述请求体限制影响，Cloudflare 免费套餐的 100 MB 上传限制也不再是问题；
+agent 使用 WebSocket 上报数据，反向代理必须转发 `Upgrade` 与 `Connection` 头，并保持足够长的
+读超时；浏览器 SSH 终端也依赖同样配置。使用 Caddy 时 WebSocket 默认透传，只需放宽超时。
+
+使用 COS 直传时，备份文件只经过 presign / complete 两个小请求，不受上述请求体限制影响；
 本地后端仍走 multipart，需要直连或放宽代理限制。
 
 ## 6. 平台自身数据

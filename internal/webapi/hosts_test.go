@@ -3,14 +3,60 @@ package webapi_test
 import (
 	"io"
 	"log/slog"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/gorilla/websocket"
 
 	"databak/internal/agent"
 	"databak/internal/agentproto"
 	"databak/internal/storage"
 )
+
+// wsAgentReport opens the agent WebSocket, sends one report and returns the
+// HTTP status of the handshake (401 for a bad key) plus the server ack.
+func wsAgentReport(t *testing.T, tsURL, key string, report agentproto.Report) (int, agentproto.WSMessage) {
+	t.Helper()
+	wsURL := "ws" + strings.TrimPrefix(tsURL, "http") + "/api/v1/agent/ws"
+	header := http.Header{}
+	if key != "" {
+		header.Set("X-Agent-Key", key)
+	}
+	conn, resp, err := websocket.DefaultDialer.Dial(wsURL, header)
+	if err != nil {
+		status := 0
+		if resp != nil {
+			status = resp.StatusCode
+		}
+		return status, agentproto.WSMessage{}
+	}
+	defer conn.Close()
+
+	var hello agentproto.WSMessage
+	if err := conn.ReadJSON(&hello); err != nil {
+		t.Fatalf("read hello_ack: %v", err)
+	}
+	if hello.Type != agentproto.WSHelloAck {
+		t.Fatalf("first frame = %q, want hello_ack", hello.Type)
+	}
+
+	if err := conn.WriteJSON(agentproto.WSMessage{
+		Type: agentproto.WSReport, ID: "test-report", Report: &report,
+	}); err != nil {
+		t.Fatalf("write report: %v", err)
+	}
+	for {
+		var ack agentproto.WSMessage
+		if err := conn.ReadJSON(&ack); err != nil {
+			t.Fatalf("read ack: %v", err)
+		}
+		if ack.Type == agentproto.WSAck || ack.Type == agentproto.WSError {
+			return http.StatusSwitchingProtocols, ack
+		}
+	}
+}
 
 // TestAgentReportFlow covers the whole agent round trip: create host, issue a
 // key, report twice (offline → online transition), read it back through the
@@ -46,29 +92,22 @@ func TestAgentReportFlow(t *testing.T) {
 		Services:  []agentproto.ServiceState{{Name: "nginx", IsActive: true, ActiveState: "active"}},
 	}
 
-	// Without the header the endpoint must reject.
-	if status, _ := h.do("POST", "/api/v1/agent/report", "", report); status != 401 {
+	// The WebSocket handshake must reject missing or non-agent keys.
+	if status, _ := wsAgentReport(t, h.ts.URL, "", report); status != 401 {
 		t.Fatalf("unauthenticated report: %d", status)
 	}
-	// An app API key must not work either.
-	if status, _ := h.do("POST", "/api/v1/agent/report", "dbk_deadbeef", report); status != 401 {
+	if status, _ := wsAgentReport(t, h.ts.URL, "dbk_deadbeef", report); status != 401 {
 		t.Fatalf("app key on agent endpoint: %d", status)
 	}
 
-	// The harness do() only knows Bearer and dbk_ prefixes; set the header
-	// through a raw request for agent calls.
-	agentDo := func(body any) (int, map[string]any) {
-		return h.doWithHeader("POST", "/api/v1/agent/report", "X-Agent-Key", agentKey, body)
+	status, ack := wsAgentReport(t, h.ts.URL, agentKey, report)
+	if status != 101 || ack.Ack == nil || !ack.Ack.OK || ack.Ack.Transition != "" {
+		t.Fatalf("first report (unknown→online) must be quiet: %d %v", status, ack)
 	}
 
-	status, body = agentDo(report)
-	if status != 200 || body["transition"] != "" {
-		t.Fatalf("first report (unknown→online) must be quiet: %d %v", status, body)
-	}
-
-	status, body = agentDo(report)
-	if status != 200 || body["transition"] != "" {
-		t.Fatalf("second report should be quiet: %d %v", status, body)
+	status, ack = wsAgentReport(t, h.ts.URL, agentKey, report)
+	if status != 101 || ack.Ack == nil || !ack.Ack.OK || ack.Ack.Transition != "" {
+		t.Fatalf("second report should be quiet: %d %v", status, ack)
 	}
 
 	// Admin views: detail with latest snapshot, history, processes, services.
@@ -119,8 +158,8 @@ func TestHostOfflineSweeper(t *testing.T) {
 		MachineID: "mc-db1", Hostname: "db-1", OS: "linux",
 		Snapshot: agentproto.Snapshot{CPUUsage: 1},
 	}
-	if status, _ := h.doWithHeader("POST", "/api/v1/agent/report", "X-Agent-Key", agentKey, report); status != 200 {
-		t.Fatal("report failed")
+	if status, ack := wsAgentReport(t, h.ts.URL, agentKey, report); status != 101 || ack.Ack == nil || !ack.Ack.OK {
+		t.Fatalf("report failed: %d %v", status, ack)
 	}
 
 	// Rewind last_report_at so the host is past its threshold.
@@ -148,8 +187,9 @@ func TestHostOfflineSweeper(t *testing.T) {
 	}
 
 	// A fresh report flips the host back online and records the recovery.
-	if status, body := h.doWithHeader("POST", "/api/v1/agent/report", "X-Agent-Key", agentKey, report); status != 200 || body["transition"] != storage.EventHostOnline {
-		t.Fatalf("recover report: %d %v", status, body)
+	if status, ack := wsAgentReport(t, h.ts.URL, agentKey, report); status != 101 ||
+		ack.Ack == nil || ack.Ack.Transition != storage.EventHostOnline {
+		t.Fatalf("recover report: %d %v", status, ack)
 	}
 	host, _ = h.cfg.Hosts.Get(hostID)
 	if host.Status != storage.HostOnline {

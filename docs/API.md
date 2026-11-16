@@ -52,14 +52,14 @@ A 应用的 Key 无法读取 B 应用的备份或心跳。
 
 ### 2.4 Agent 接入（`/api/v1/agent/*`）
 
-监控 agent 使用独立的密钥体系，请求头携带：
+监控 agent 使用独立的密钥体系，WebSocket 握手时在请求头携带：
 
 ```
 X-Agent-Key: agk_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 ```
 
 Agent Key 在后台「服务器详情 → Agent 密钥」创建，**明文只显示一次**。`agk_` 与应用的
-`dbk_` 前缀隔离：agent key 只能调用 agent 端点，无法访问备份 API；反之亦然。
+`dbk_` 前缀隔离：agent key 只能连接 agent WebSocket 与更新接口，无法访问备份 API；反之亦然。
 
 ### 2.2 管理 API（`/api/*`）
 
@@ -67,7 +67,7 @@ Agent Key 在后台「服务器详情 → Agent 密钥」创建，**明文只显
 Authorization: Bearer <JWT>
 ```
 
-JWT 由 `POST /api/auth/login` 获取，默认 24 小时有效。
+JWT 由 `POST /api/auth/login` 获取，默认 24 小时有效（桌面版 30 天）。
 
 ### 2.3 浏览器下载
 
@@ -382,15 +382,38 @@ GET /api/v1/heartbeat
 
 `status` 取值为 `ok` / `error` / `stale`；`stale` 由平台扫描写入，客户端不能直接上报。
 
-### 3.11 Agent 上报
+### 3.11 Agent 上报（WebSocket）
 
 ```http
-POST /api/v1/agent/report
+GET /api/v1/agent/ws
 X-Agent-Key: agk_...
-Content-Type: application/json
+Upgrade: websocket
 ```
 
-一次请求携带主机信息与全部采样。服务端以服务端时间落库，`snapshot.ts` 仅作参考。
+agent 与平台保持一条 WebSocket 长连接，握手阶段使用 `X-Agent-Key` 鉴权。连接建立后服务端先下发
+`hello_ack`，agent 发送 `hello` 与周期性的 `report`，服务端逐条回复 `ack`。
+
+所有消息都是 JSON，用 `type` 区分：
+
+```json
+{"type":"report","id":"a1b2c3","report":{ ... }}
+{"type":"ack","id":"a1b2c3","ack":{"ok":true,"hostId":1,"status":"online","transition":""}}
+```
+
+| type | 方向 | 说明 |
+|---|---|---|
+| `hello` | agent → 平台 | 机器指纹、OS、架构、agent 版本 |
+| `hello_ack` | 平台 → agent | 连接就绪，返回 `hostId` 与当前状态 |
+| `report` | agent → 平台 | 一次完整上报，`report` 字段与下方 JSON 相同 |
+| `ack` | 平台 → agent | 确认入库，`transition` 表示状态迁移 |
+| `error` | 平台 → agent | 拒绝上报，`error` 为原因 |
+| `config` | 平台 → agent | 预留，下发采集间隔等覆盖值 |
+
+服务端每 30 秒发送 WebSocket ping，90 秒未收到 pong 会关闭连接；agent 在下一次上报周期自动重连。
+连续 `offlineAfterSec` 秒（默认 120，主机上可调）未上报，服务端标记掉线并产生 `host_offline`
+事件（走 webhook）。
+
+`report` 字段示例：
 
 ```json
 {
@@ -416,14 +439,8 @@ Content-Type: application/json
 }
 ```
 
-响应：
-
-```json
-{ "ok": true, "hostId": 1, "status": "online", "transition": "" }
-```
-
-`transition` 仅在主机从掉线恢复时为 `host_online`。连续 `offlineAfterSec` 秒（默认 120，
-主机上可调）未上报，服务端标记掉线并产生 `host_offline` 事件（走 webhook）。
+`ack.transition` 仅在主机从掉线恢复时为 `host_online`。服务端以服务端时间落库，
+`snapshot.ts` 仅作参考。
 
 ### 3.12 授权验证（公开端点）
 

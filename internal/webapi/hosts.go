@@ -37,47 +37,6 @@ func currentHost(r *http.Request) *storage.Host {
 	return h
 }
 
-// agentReport ingests one full agent report.
-func (s *Server) agentReport(w http.ResponseWriter, r *http.Request) {
-	host := currentHost(r)
-	var rep agentproto.Report
-	if err := decodeJSON(r, &rep); err != nil {
-		writeError(w, http.StatusBadRequest, "请求体格式错误")
-		return
-	}
-	if strings.TrimSpace(rep.MachineID) == "" {
-		writeError(w, http.StatusBadRequest, "machineId 不能为空")
-		return
-	}
-	if rep.PublicIP == "" {
-		rep.PublicIP = clientIP(r)
-		// In desktop mode every agent arrives through the local SSH tunnel,
-		// so the TCP peer is 127.0.0.1. Report the address the operator used
-		// to register the server instead of a meaningless loopback IP.
-		if s.cfg.Desktop && host.SSHHost != "" && isLoopbackIP(rep.PublicIP) {
-			rep.PublicIP = host.SSHHost
-		}
-	}
-	h, transition, err := s.cfg.Hosts.Report(host.ID, &rep, time.Now().UTC())
-	if err != nil {
-		writeError(w, statusFor(err), "保存上报数据失败")
-		return
-	}
-	s.hookMetricEngine(h.ID, &rep.Snapshot)
-	writeJSON(w, http.StatusOK, map[string]any{
-		"ok":         true,
-		"hostId":     h.ID,
-		"status":     h.Status,
-		"transition": transition,
-	})
-}
-
-// agentConfig lets the agent pick up server-side overrides (reserved; the
-// agent falls back to its local config when the endpoint returns nothing).
-func (s *Server) agentConfig(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{})
-}
-
 // --- admin API (JWT) ---
 
 func (s *Server) listHosts(w http.ResponseWriter, r *http.Request) {

@@ -85,7 +85,18 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	reporter := &httpReporter{url: cfg.ServerURL, key: cfg.AgentKey}
+	reporter, err := newWSReporter(cfg.ServerURL, cfg.AgentKey, agentproto.Hello{
+		MachineID:    machineID,
+		OS:           runtime.GOOS,
+		Arch:         runtime.GOARCH,
+		AgentVersion: version,
+	}, log)
+	if err != nil {
+		log.Error("create websocket reporter", "err", err)
+		os.Exit(1)
+	}
+	defer reporter.Close()
+
 	rep := collector.New(reporter, collector.Config{
 		IntervalSec:        cfg.IntervalSec,
 		ProcessIntervalSec: cfg.ProcessIntervalSec,
@@ -241,33 +252,4 @@ func runningExe() string {
 func fileExists(path string) bool {
 	info, err := os.Stat(path)
 	return err == nil && !info.IsDir()
-}
-
-// httpReporter POSTs each report to /api/v1/agent/report with the agent key.
-type httpReporter struct {
-	url string
-	key string
-}
-
-func (h *httpReporter) Report(rep *agentproto.Report) error {
-	body, err := json.Marshal(rep)
-	if err != nil {
-		return err
-	}
-	req, err := http.NewRequest(http.MethodPost, h.url+"/api/v1/agent/report", bytes.NewReader(body))
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("X-Agent-Key", h.key)
-	client := &http.Client{Timeout: 15 * time.Second}
-	resp, err := client.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("server returned %s", resp.Status)
-	}
-	return nil
 }

@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"databak/docs"
@@ -87,6 +88,9 @@ type Server struct {
 	limiter    *rateLimiter
 	loginGuard *loginGuard
 	secrets    *secret.Cipher
+
+	agentConnsMu sync.Mutex
+	agentConns   map[uint]*agentWSClient
 }
 
 // New builds the server. The embedded UI is read once at startup.
@@ -98,6 +102,7 @@ func New(cfg Config) *Server {
 		limiter:    newRateLimiter(time.Minute, 300),
 		loginGuard: newLoginGuard(),
 		secrets:    secret.New(cfg.JWTSecret),
+		agentConns: make(map[uint]*agentWSClient),
 	}
 	sub, err := fs.Sub(web.FS, "dist")
 	if err != nil {
@@ -201,8 +206,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/heartbeat", s.requireAPIKey(s.v1ListHeartbeats))
 
 	// agent API (X-Agent-Key) and host management
-	mux.HandleFunc("POST /api/v1/agent/report", s.requireAgentKey(s.agentReport))
-	mux.HandleFunc("GET /api/v1/agent/config", s.requireAgentKey(s.agentConfig))
+	mux.HandleFunc("GET /api/v1/agent/ws", s.requireAgentKey(s.agentWS))
 	mux.HandleFunc("GET /api/hosts", s.requireAuth(s.listHosts))
 	mux.HandleFunc("POST /api/hosts", s.requireAuth(s.createHost))
 	mux.HandleFunc("GET /api/hosts/{id}", s.requireAuth(s.getHost))

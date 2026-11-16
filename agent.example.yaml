@@ -6,6 +6,9 @@
 # 3. 启动：./fireneb-ops-agent -c agent.yaml
 
 # 服务端地址，例如 http://192.168.1.10:8095 或 https://mon.example.com
+# agent 会据此推导 WebSocket 地址并建立长连接：
+#   http://...  -> ws://.../api/v1/agent/ws
+#   https://... -> wss://.../api/v1/agent/ws
 server_url: http://127.0.0.1:8095
 
 # 后台生成的 agent key

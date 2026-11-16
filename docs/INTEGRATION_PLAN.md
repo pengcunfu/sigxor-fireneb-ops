@@ -8,6 +8,9 @@
 > 项目定位从「自托管备份与探活平台」升级为：
 >
 > **炎序星图一体化运维中心（Fireneb Ops） — 数据备份 · 服务器状态监控 · 软件授权验证 一体化平台**
+>
+> 注意：agent 与平台的传输已在后续版本改为 WebSocket 长连接（`GET /api/v1/agent/ws`）。
+> 本文下方的 `POST /api/v1/agent/report` 是初始设计记录，当前接口以 `docs/API.md` 为准。
 
 按阶段顺序执行，每个阶段独立可验证。Go module 名保持 `databak`，二进制 `databak`（服务端）不变；
 新增第二个二进制 `agent`（客户端 exe），module 不拆分，直接在仓库内加 `cmd/agent`。

@@ -12,9 +12,11 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/gorilla/websocket"
 	"golang.org/x/crypto/ssh"
 
 	"databak/internal/secret"
@@ -50,7 +52,21 @@ func TestTunnelForwardsAgentTraffic(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	upgrader := websocket.Upgrader{CheckOrigin: func(*http.Request) bool { return true }}
 	local := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/ws" {
+			conn, err := upgrader.Upgrade(w, r, nil)
+			if err != nil {
+				return
+			}
+			defer conn.Close()
+			mt, payload, err := conn.ReadMessage()
+			if err != nil {
+				return
+			}
+			_ = conn.WriteMessage(mt, append([]byte("echo:"), payload...))
+			return
+		}
 		_, _ = io.WriteString(w, "pong")
 	}))
 	defer local.Close()
@@ -96,6 +112,28 @@ func TestTunnelForwardsAgentTraffic(t *testing.T) {
 	body, _ := io.ReadAll(resp.Body)
 	if string(body) != "pong" {
 		t.Fatalf("body through tunnel = %q, want pong", body)
+	}
+
+	// WebSocket must also survive the raw TCP forwarding used by the agent.
+	wsURL := "ws" + strings.TrimPrefix(url, "http") + "/ws"
+	wsConn, wsResp, err := websocket.DefaultDialer.Dial(wsURL, nil)
+	if err != nil {
+		status := ""
+		if wsResp != nil {
+			status = wsResp.Status
+		}
+		t.Fatalf("websocket through tunnel: %v %s", err, status)
+	}
+	defer wsConn.Close()
+	if err := wsConn.WriteMessage(websocket.TextMessage, []byte("hi")); err != nil {
+		t.Fatalf("ws write: %v", err)
+	}
+	_, echo, err := wsConn.ReadMessage()
+	if err != nil {
+		t.Fatalf("ws read: %v", err)
+	}
+	if string(echo) != "echo:hi" {
+		t.Fatalf("ws echo = %q, want echo:hi", echo)
 	}
 }
 

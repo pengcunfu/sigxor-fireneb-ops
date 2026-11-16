@@ -10,8 +10,11 @@ Wails WebView ──加载──▶ http://127.0.0.1:<随机端口>  (app.Start 
       │
       └── 编辑器中打开：远程服务器 ──ssh -R──▶ 服务器 127.0.0.1:18095
                                               ▲
-                                     fireneb-ops-agent 上报
+                                     fireneb-ops-agent WebSocket 上报
 ```
+
+agent 与平台之间使用 WebSocket 长连接（`/api/v1/agent/ws`），SSH 隧道转发的是原始 TCP，
+因此 WebSocket 可以透明穿过隧道，不需要额外配置。
 
 ## 构建
 
