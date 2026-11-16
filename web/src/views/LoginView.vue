@@ -50,6 +50,10 @@
         <li>事件、保留策略、Webhook 一站式管理</li>
       </ul>
     </div>
+
+    <div class="login-copyright">
+      © {{ year }} 炎序星图 · Fireneb Ops · 企业级一体化运维平台
+    </div>
   </div>
 </template>
 
@@ -68,6 +72,7 @@ const loading = ref(false)
 const error = ref('')
 
 const form = reactive({ username: '', password: '' })
+const year = new Date().getFullYear()
 const rules = {
   username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
   password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
@@ -98,8 +103,8 @@ async function submit() {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 80px;
-  padding: 32px;
+  gap: clamp(40px, 5vw, 80px);
+  padding: 40px;
   background:
     radial-gradient(1200px 600px at 15% 10%, rgba(37, 99, 235, 0.12), transparent 60%),
     radial-gradient(900px 500px at 90% 90%, rgba(20, 184, 166, 0.1), transparent 55%),
@@ -184,7 +189,7 @@ async function submit() {
 
 .login-side {
   position: relative;
-  max-width: 380px;
+  max-width: 360px;
   color: var(--db-text);
 }
 
@@ -202,7 +207,19 @@ async function submit() {
   line-height: 2;
 }
 
-@media (max-width: 920px) {
+.login-copyright {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 18px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--db-muted);
+  opacity: 0.72;
+  letter-spacing: 0.01em;
+}
+
+@media (max-width: 1080px) {
   .login-side {
     display: none;
   }

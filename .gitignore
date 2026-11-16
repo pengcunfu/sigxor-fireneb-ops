@@ -4,6 +4,14 @@
 /web/dist/
 /agent
 /agent.yaml
+# desktop (Wails) output and generated agent binaries
+/desktop/build/bin/
+/desktop/build/windows/
+/desktop/build/darwin/
+/desktop/frontend/
+/internal/agentdist/bin/*
+!/internal/agentdist/bin/.gitkeep
+/desktop/*.syso
 # runtime data (SQLite + backup blobs)
 /data/
 # local test data (smoke tests, screenshots)

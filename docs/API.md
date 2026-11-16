@@ -462,6 +462,7 @@ POST /api/v1/licenses/activate
 | POST | `/api/auth/logout` | 清除 Cookie |
 | GET | `/api/me` | 当前管理员 |
 | PATCH | `/api/me` | 修改显示名 / 密码（`currentPassword` + `newPassword`） |
+| GET | `/api/runtime` | 当前运行形态：`{desktop,agentServerUrl?}`（桌面版为 `desktop:true`） |
 | GET | `/api/overview` | 概览统计、应用摘要、最近事件 |
 | GET/POST | `/api/apps` | 应用列表 / 新建 |
 | GET/PATCH/DELETE | `/api/apps/{id}` | 详情 / 更新 / 停用（软删除） |
@@ -711,6 +712,11 @@ Content-Type: application/json
 `offlineAfterSec`（≥30 或 0 跟随默认 120）、`lastReportAt`、`sshHost`、`sshPort`、`sshUser`、
 `hasSshPassword`、`hasSshPrivateKey`。
 
+桌面版（`/api/runtime` 返回 `desktop:true`）还会返回 `tunnelState`（`idle|connecting|ready|error`）、
+`tunnelError`（失败原因）与 `agentServerUrl`（agent 应回连的本地隧道地址）。桌面版通过
+`ssh -R 127.0.0.1:18095` 把远端 loopback 端口转发回本机，因此远程 agent 只需访问
+`http://127.0.0.1:18095`，无需桌面端具备公网 IP。
+
 新建时可传 `sshHost`、`sshPort`（默认 22）、`sshUser`、`sshPassword`、`sshPrivateKey`。
 填写 `sshHost` 时 `sshUser` 必填，`sshPassword` 与 `sshPrivateKey` 至少填一项；密码与私钥
 以 AES-GCM 加密保存，接口只返回 `hasSshPassword` / `hasSshPrivateKey`，不回传明文。
@@ -720,6 +726,10 @@ Content-Type: application/json
 返回 `{ok, steps, error?, service, filename, version, serverUrl}`，`steps` 逐项记录连接 SSH、检查系统、
 检查权限、上传二进制、写入配置、写入 systemd 单元、启动与状态校验结果。目标机要求 Linux + systemd，
 SSH 用户为 root 或具备免密 sudo；当前不校验远端主机指纹。
+
+桌面版会忽略请求中的 `serverUrl`，固定写入该主机的 SSH 回连隧道地址；隧道尚未就绪时返回 `503`
+并说明原因。桌面版内置 linux/amd64 与 linux/arm64 安装包，首次启动即释放到 `<data_dir>/updates`，
+因此不要求手工上传。
 
 `GET /api/hosts/{id}/terminal` 通过 WebSocket 提供交互式 SSH 终端：二进制帧承载终端输出，
 文本帧作为键盘输入；发送 `{"type":"resize","cols":120,"rows":40}` 可调整 PTY 大小。

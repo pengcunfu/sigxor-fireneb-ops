@@ -16,6 +16,8 @@ import (
 
 	"golang.org/x/crypto/ssh"
 	"gopkg.in/yaml.v3"
+
+	"databak/internal/sshutil"
 )
 
 // Agent install over SSH. The admin triggers it from a host's detail page;
@@ -86,10 +88,37 @@ func (s *Server) installAgent(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "请求体格式错误")
 		return
 	}
-	serverURL, err := normalizeServerURL(req.ServerURL, r)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
+	var serverURL string
+	if s.cfg.Desktop {
+		// The desktop app is normally behind NAT, so remote agents cannot
+		// reach it directly. They report to 127.0.0.1 on the server and the
+		// desktop forwards that port back over its own SSH connection.
+		if s.cfg.AgentServerURL == nil {
+			writeError(w, http.StatusServiceUnavailable, "桌面版未启用 SSH 回连隧道")
+			return
+		}
+		serverURL = strings.TrimRight(s.cfg.AgentServerURL(host.ID), "/")
+		if serverURL == "" {
+			state, msg := "", ""
+			if s.cfg.TunnelStatus != nil {
+				state, msg = s.cfg.TunnelStatus(host.ID)
+			}
+			detail := "SSH 回连隧道尚未就绪"
+			if state != "" {
+				detail += "（" + state + "）"
+			}
+			if msg != "" {
+				detail += "：" + msg
+			}
+			writeError(w, http.StatusServiceUnavailable, detail+"，请稍后重试")
+			return
+		}
+	} else {
+		serverURL, err = normalizeServerURL(req.ServerURL, r)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
 	}
 
 	steps := []installStep{}
@@ -340,34 +369,10 @@ func (r *sshRunner) runPrivilegedInput(cmd string, stdin io.Reader) (string, err
 	return r.runInput(cmd, stdin)
 }
 
+// sshAuthMethods keeps the historical package-local name while delegating to
+// the shared helper used by the desktop tunnel manager.
 func sshAuthMethods(password, privateKey string) ([]ssh.AuthMethod, error) {
-	var auths []ssh.AuthMethod
-	if password != "" {
-		auths = append(auths, ssh.Password(password))
-		// Some servers disable the "password" method and only offer
-		// keyboard-interactive; answer every prompt with the same password.
-		auths = append(auths, ssh.KeyboardInteractive(func(_, _ string, questions []string, _ []bool) ([]string, error) {
-			answers := make([]string, len(questions))
-			for i := range answers {
-				answers[i] = password
-			}
-			return answers, nil
-		}))
-	}
-	if privateKey != "" {
-		signer, err := ssh.ParsePrivateKey([]byte(privateKey))
-		if err != nil {
-			if _, ok := err.(*ssh.PassphraseMissingError); ok {
-				return nil, errors.New("SSH 私钥受口令保护，暂不支持远程安装")
-			}
-			return nil, fmt.Errorf("解析 SSH 私钥失败: %w", err)
-		}
-		auths = append(auths, ssh.PublicKeys(signer))
-	}
-	if len(auths) == 0 {
-		return nil, errors.New("该服务器没有可用的 SSH 密码或私钥")
-	}
-	return auths, nil
+	return sshutil.AuthMethods(password, privateKey)
 }
 
 func mapRemoteArch(machine string) string {

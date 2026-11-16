@@ -42,6 +42,7 @@ SQLite 只保存元数据，备份文件写入腾讯云 COS（也支持本地目
 
 Go 1.24 · 标准库 `net/http` · GORM + SQLite（纯 Go，无 CGO）· 腾讯云 COS Go SDK
 · JWT + bcrypt · Vue 3 + Vite + Element Plus + `go:embed` · 单进程后台 goroutine
+· Wails v2 桌面壳 + `golang.org/x/crypto/ssh` 反向隧道
 
 ## 快速开始
 
@@ -83,6 +84,40 @@ make web        # Vite 开发服务器，默认代理 /api 到 127.0.0.1:8095
 ```
 
 需要 Node.js 20+。Vite 开发地址为 <http://localhost:5173>。
+
+## 桌面版（Wails）
+
+不需要把平台部署到服务器，直接在自己的电脑上运行桌面版即可：桌面版通过 SSH 登录服务器安装
+`fireneb-ops-agent`，并保持一条 SSH 反向隧道，把服务器上 agent 发到 `127.0.0.1:18095` 的
+数据转发回本机，因此桌面电脑即使位于 NAT 后面也能收到监控数据。
+
+```bash
+make desktop
+# 产物：desktop/build/bin/fireneb-ops.exe
+```
+
+前置：Go 1.24+、Node.js 20+、[Wails CLI](https://wails.io/docs/gettingstarted/installation)（`wails doctor` 通过）、
+Windows 需 WebView2 Runtime（Win11 自带）。
+
+首次启动：
+
+- 数据目录：Windows `%APPDATA%\FirenebOps\data`，macOS `~/Library/Application Support/FirenebOps/data`，
+  Linux `~/.config/FirenebOps/data`；可用 `-data-dir` 或环境变量 `DATABAK_DATA_DIR` 覆盖。
+- 日志：`<数据目录>/logs/fireneb-ops.log`。
+- 默认管理员 `admin@fireneb.com` / `password`，登录后请立即修改。
+
+桌面版的工作方式：
+
+- 内嵌 HTTP 服务只监听 `127.0.0.1` 的随机端口，WebView 加载该地址；登录、SPA 路由、下载和
+  WebSocket SSH 终端与网页版完全一致。
+- 登记服务器时填写 SSH 密码或私钥；桌面版会持续维护到该服务器的 SSH 反向隧道，并在
+  “服务器详情”页显示隧道状态（连接中 / 已连接 / 连接失败）。
+- 远程安装 agent 时会自动写入 `server_url: http://127.0.0.1:18095`，无需手工上传安装包
+  （linux/amd64、linux/arm64 已编入桌面程序）。
+- 目标服务器需允许 SSH TCP 转发（OpenSSH 默认开启），且 `127.0.0.1:18095` 未被占用。
+- 桌面版关闭后隧道断开，agent 会继续重试；下次启动桌面版后自动恢复上报。
+- 开放 API（备份上传 / 心跳）面向可公网访问的部署；桌面版位于 NAT 后，外部应用无法直接调用。
+  需要这两项能力时请使用服务器部署方式。
 
 ### 接入一个备份脚本
 

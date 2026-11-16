@@ -18,6 +18,7 @@ import (
 	"databak/internal/blob"
 	"databak/internal/metricalert"
 	"databak/internal/probe"
+	"databak/internal/secret"
 	"databak/internal/storage"
 	"databak/web"
 )
@@ -55,6 +56,13 @@ type Config struct {
 	DataDir        string
 	CORSOrigins    []string
 	Defaults       Defaults
+
+	// Desktop turns on the desktop-specific agent flow: installs receive the
+	// reverse-tunnel URL instead of the request origin. AgentServerURL and
+	// TunnelStatus are wired to the tunnel manager by the desktop app.
+	Desktop        bool
+	AgentServerURL func(hostID uint) string
+	TunnelStatus   func(hostID uint) (state, errMsg string)
 }
 
 // Defaults are applied to newly created apps.
@@ -74,7 +82,7 @@ type Server struct {
 	static     http.Handler
 	limiter    *rateLimiter
 	loginGuard *loginGuard
-	secrets    *sshCipher
+	secrets    *secret.Cipher
 }
 
 // New builds the server. The embedded UI is read once at startup.
@@ -85,7 +93,7 @@ func New(cfg Config) *Server {
 		started:    time.Now(),
 		limiter:    newRateLimiter(time.Minute, 300),
 		loginGuard: newLoginGuard(),
-		secrets:    newSSHCipher(cfg.JWTSecret),
+		secrets:    secret.New(cfg.JWTSecret),
 	}
 	sub, err := fs.Sub(web.FS, "dist")
 	if err != nil {
@@ -125,6 +133,7 @@ func (s *Server) Handler() http.Handler {
 	// admin session
 	mux.HandleFunc("GET /api/me", s.requireAuth(s.me))
 	mux.HandleFunc("PATCH /api/me", s.requireAuth(s.updateMe))
+	mux.HandleFunc("GET /api/runtime", s.requireAuth(s.runtimeInfo))
 	mux.HandleFunc("GET /api/overview", s.requireAuth(s.overview))
 
 	// apps and credentials

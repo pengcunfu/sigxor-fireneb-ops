@@ -51,6 +51,12 @@ func (s *Server) agentReport(w http.ResponseWriter, r *http.Request) {
 	}
 	if rep.PublicIP == "" {
 		rep.PublicIP = clientIP(r)
+		// In desktop mode every agent arrives through the local SSH tunnel,
+		// so the TCP peer is 127.0.0.1. Report the address the operator used
+		// to register the server instead of a meaningless loopback IP.
+		if s.cfg.Desktop && host.SSHHost != "" && isLoopbackIP(rep.PublicIP) {
+			rep.PublicIP = host.SSHHost
+		}
 	}
 	h, transition, err := s.cfg.Hosts.Report(host.ID, &rep, time.Now().UTC())
 	if err != nil {
@@ -88,7 +94,7 @@ func (s *Server) listHosts(w http.ResponseWriter, r *http.Request) {
 	}
 	hosts := make([]map[string]any, 0, len(items))
 	for i := range items {
-		hosts = append(hosts, hostJSON(&items[i]))
+		hosts = append(hosts, s.hostJSON(&items[i]))
 	}
 	writeJSON(w, http.StatusOK, listResponse(hosts, total, page, per))
 }
@@ -126,7 +132,7 @@ func (s *Server) createHost(w http.ResponseWriter, r *http.Request) {
 		writeError(w, statusFor(err), "创建服务器失败")
 		return
 	}
-	writeJSON(w, http.StatusOK, hostJSON(h))
+	writeJSON(w, http.StatusOK, s.hostJSON(h))
 }
 
 // buildHostSSH validates the optional SSH block and seals the credentials
@@ -176,7 +182,7 @@ func (s *Server) getHost(w http.ResponseWriter, r *http.Request) {
 		writeError(w, statusFor(err), "服务器不存在")
 		return
 	}
-	out := hostJSON(h)
+	out := s.hostJSON(h)
 	if snap, err := s.cfg.Hosts.LatestSnapshot(id); err == nil {
 		out["latestSnapshot"] = snapshotJSON(snap)
 	}
@@ -227,7 +233,7 @@ func (s *Server) updateHost(w http.ResponseWriter, r *http.Request) {
 		writeError(w, statusFor(err), "服务器不存在")
 		return
 	}
-	writeJSON(w, http.StatusOK, hostJSON(h))
+	writeJSON(w, http.StatusOK, s.hostJSON(h))
 }
 
 // archiveHost disables the host; its history is kept.
@@ -473,12 +479,12 @@ func (s *Server) hostServiceNames(w http.ResponseWriter, r *http.Request) {
 
 // --- JSON projections ---
 
-func hostJSON(h *storage.Host) map[string]any {
+func (s *Server) hostJSON(h *storage.Host) map[string]any {
 	tags := []string{}
 	if h.Tags != "" {
 		_ = jsonUnmarshal(h.Tags, &tags)
 	}
-	return map[string]any{
+	out := map[string]any{
 		"id":               h.ID,
 		"machineId":        h.MachineID,
 		"hostname":         h.Hostname,
@@ -505,6 +511,24 @@ func hostJSON(h *storage.Host) map[string]any {
 		"createdAt":        h.CreatedAt,
 		"updatedAt":        h.UpdatedAt,
 	}
+	if s.cfg.Desktop && h.SSHHost != "" {
+		// Desktop builds tell the UI whether the reverse SSH tunnel is up and
+		// which loopback URL the remote agent should report to.
+		state, errMsg := "", ""
+		if s.cfg.TunnelStatus != nil {
+			state, errMsg = s.cfg.TunnelStatus(h.ID)
+		}
+		out["tunnelState"] = state
+		if errMsg != "" {
+			out["tunnelError"] = errMsg
+		}
+		if s.cfg.AgentServerURL != nil {
+			if url := s.cfg.AgentServerURL(h.ID); url != "" {
+				out["agentServerUrl"] = url
+			}
+		}
+	}
+	return out
 }
 
 func snapshotJSON(snap *storage.HostSnapshot) map[string]any {
@@ -537,6 +561,11 @@ func clientIP(r *http.Request) string {
 		return r.RemoteAddr
 	}
 	return host
+}
+
+func isLoopbackIP(raw string) bool {
+	ip := net.ParseIP(strings.TrimSpace(raw))
+	return ip != nil && ip.IsLoopback()
 }
 
 // tagsToJSON marshals a tag list into the column format used by App and Host.

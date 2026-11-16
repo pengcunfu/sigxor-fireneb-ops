@@ -15,6 +15,9 @@
             · SSH {{ host.sshUser }}@{{ host.sshHost }}:{{ host.sshPort }}
             （{{ host.hasSshPassword ? '密码' : '私钥' }}）
           </template>
+          <template v-if="host.sshHost && host.tunnelState">
+            · 回连隧道 {{ tunnelStateLabel }}
+          </template>
         </div>
       </div>
       <div class="detail-actions">
@@ -32,6 +35,15 @@
         <el-button @click="keysOpen = true">Agent 密钥</el-button>
       </div>
     </div>
+
+    <el-alert
+      v-if="host.sshHost && host.tunnelState && host.tunnelState !== 'ready'"
+      class="block"
+      :type="host.tunnelState === 'error' ? 'error' : 'warning'"
+      :closable="false"
+      show-icon
+      :title="tunnelNotice"
+    />
 
     <el-row :gutter="16" class="charts">
       <el-col :span="8">
@@ -218,6 +230,18 @@ const osLabel = computed(() => {
   return host.value.osVersion ? `${name} ${host.value.osVersion}` : name
 })
 const activeServiceCount = computed(() => services.value.filter((s) => s.isActive).length)
+const tunnelStateLabel = computed(
+  () =>
+    ({ ready: '已连接', connecting: '连接中', error: '连接失败', idle: '未启用' })[
+      host.value?.tunnelState
+    ] || host.value?.tunnelState,
+)
+const tunnelNotice = computed(() => {
+  if (host.value?.tunnelState === 'error') {
+    return `桌面版到该服务器的 SSH 回连隧道连接失败：${host.value.tunnelError || '未知原因'}`
+  }
+  return '桌面版正在建立到该服务器的 SSH 回连隧道，就绪后 agent 才能上报数据。'
+})
 const filteredServices = computed(() => {
   const q = serviceFilter.value.trim().toLowerCase()
   if (!q) return services.value
@@ -307,19 +331,40 @@ async function revoke(row) {
 async function installAgent() {
   let serverUrl = ''
   try {
-    const { value } = await ElMessageBox.prompt(
-      '将通过已登记的 SSH 信息上传并安装 fireneb-ops-agent，覆盖同名二进制并重启服务。请确认远程 agent 回连本平台的地址：',
-      '远程安装 Agent',
-      {
-        inputValue: window.location.origin,
-        inputPattern: /^https?:\/\/.+/,
-        inputErrorMessage: '请输入 http 或 https 地址',
-        type: 'warning',
-        confirmButtonText: '开始安装',
-        cancelButtonText: '取消',
-      },
-    )
-    serverUrl = value
+    const runtime = await api.get('/api/runtime')
+    if (runtime.desktop) {
+      // Remote agents cannot reach a desktop behind NAT; they report to a
+      // loopback port that the desktop forwards back over its SSH session.
+      await loadHost()
+      serverUrl = host.value?.agentServerUrl || ''
+      if (!serverUrl) {
+        ElMessage.error('该服务器的 SSH 回连隧道尚未就绪，请等待隧道连接成功后重试')
+        return
+      }
+      await ElMessageBox.confirm(
+        `将通过已登记的 SSH 信息上传并安装 fireneb-ops-agent。Agent 会通过 SSH 回连隧道上报到桌面版（${serverUrl}）。`,
+        '远程安装 Agent',
+        {
+          type: 'warning',
+          confirmButtonText: '开始安装',
+          cancelButtonText: '取消',
+        },
+      )
+    } else {
+      const { value } = await ElMessageBox.prompt(
+        '将通过已登记的 SSH 信息上传并安装 fireneb-ops-agent，覆盖同名二进制并重启服务。请确认远程 agent 回连本平台的地址：',
+        '远程安装 Agent',
+        {
+          inputValue: runtime.agentServerUrl || window.location.origin,
+          inputPattern: /^https?:\/\/.+/,
+          inputErrorMessage: '请输入 http 或 https 地址',
+          type: 'warning',
+          confirmButtonText: '开始安装',
+          cancelButtonText: '取消',
+        },
+      )
+      serverUrl = value
+    }
   } catch {
     return
   }

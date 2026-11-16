@@ -134,6 +134,10 @@ func Load(path string) (*Config, error) {
 	return &cfg, nil
 }
 
+// Validate runs the same checks Load applies, for callers (such as the
+// desktop entry point) that build a Config in memory instead of reading YAML.
+func (c *Config) Validate() error { return c.validate() }
+
 func (c *Config) validate() error {
 	if strings.TrimSpace(c.Listen) == "" {
 		return fmt.Errorf("config: listen must not be empty")
