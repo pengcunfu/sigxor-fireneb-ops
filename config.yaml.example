@@ -3,8 +3,9 @@
 # 站点名称等全部在管理后台“设置”页维护（存 SQLite），修改后立即生效。
 # 复制为 config.yaml 后按需修改：cp config.yaml.example config.yaml
 
-# 监听地址。开发默认 8095；线上通常放在 Nginx/Caddy 后面，仅监听 127.0.0.1。
-listen: ":8095"
+# 监听地址。默认仅监听本机 127.0.0.1:8095；线上放在 Nginx/Caddy 后面即可，
+# 如需被局域网直接访问再改为 ":8095" 或 "0.0.0.0:8095"。
+listen: "127.0.0.1:8095"
 
 # 数据目录：SQLite、上传临时文件和 local 后端备份放在这里。
 data_dir: "./data"
@@ -30,7 +31,7 @@ bootstrap:
   admin_username: admin@fireneb.com
   # 默认内网账号；生产环境请改成强密码。留空则生成随机密码并在启动日志打印一次。
   admin_password: password
-  # 忘记密码时可用 `databak -config config.yaml -reset-admin` 重置为这里的账号密码。
+  # 忘记密码时可用 `fireneb-ops -config config.yaml -reset-admin` 重置为这里的账号密码。
 
 probe:
   # 同时执行的探针检查数量。

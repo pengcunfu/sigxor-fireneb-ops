@@ -30,7 +30,7 @@ endif
 # ============================================================
 #  CONFIG - edit this block per project
 # ============================================================
-BINARY := databak
+BINARY := fireneb-ops
 GOEXE  := $(shell go env GOEXE)
 BIN    := bin/$(BINARY)$(GOEXE)
 # Release version shared by the server, desktop app and bundled agents.

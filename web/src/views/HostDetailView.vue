@@ -21,12 +21,6 @@
         </div>
       </div>
       <div class="detail-actions">
-        <el-select v-model="rangeHours" style="width: 110px" @change="loadHistory">
-          <el-option label="最近 1 小时" :value="1" />
-          <el-option label="最近 6 小时" :value="6" />
-          <el-option label="最近 24 小时" :value="24" />
-          <el-option label="最近 7 天" :value="168" />
-        </el-select>
         <el-button @click="refreshAll">刷新</el-button>
         <el-button v-if="host.sshHost" @click="termOpen = true">SSH 终端</el-button>
         <el-button v-if="host.sshHost" type="primary" :loading="installing" @click="installAgent">
@@ -45,50 +39,66 @@
       :title="tunnelNotice"
     />
 
-    <el-row :gutter="16" class="charts">
-      <el-col :span="8">
-        <el-card shadow="never">
-          <template #header>CPU 使用率 (%)</template>
-          <LineChart :series="cpuSeries" :height="200" />
-        </el-card>
-      </el-col>
-      <el-col :span="8">
-        <el-card shadow="never">
-          <template #header>内存使用率 (%)</template>
-          <LineChart :series="memSeries" :height="200" />
-        </el-card>
-      </el-col>
-      <el-col :span="8">
-        <el-card shadow="never">
-          <template #header>网络 (Mbps)</template>
-          <LineChart :series="netSeries" :height="200" :y-formatter="bpsFmt" />
-        </el-card>
-      </el-col>
-    </el-row>
+    <el-tabs v-model="activeTab" class="host-tabs" @tab-change="onTabChange">
+      <el-tab-pane label="概览" name="overview">
+        <div class="overview-toolbar">
+          <span class="overview-title">资源趋势</span>
+          <el-select v-model="rangeHours" style="width: 120px" @change="loadHistory">
+            <el-option label="最近 1 小时" :value="1" />
+            <el-option label="最近 6 小时" :value="6" />
+            <el-option label="最近 24 小时" :value="24" />
+            <el-option label="最近 7 天" :value="168" />
+          </el-select>
+        </div>
 
-    <el-card shadow="never" class="block">
-      <template #header>磁盘</template>
-      <el-table :data="disks" size="small">
-        <el-table-column prop="mount" label="挂载点" min-width="140" />
-        <el-table-column label="容量" width="110">
-          <template #default="{ row }">{{ fmtSize(row.total) }}</template>
-        </el-table-column>
-        <el-table-column label="已用" width="110">
-          <template #default="{ row }">{{ fmtSize(row.used) }}</template>
-        </el-table-column>
-        <el-table-column label="使用率" min-width="200">
-          <template #default="{ row }">
-            <el-progress :percentage="Math.min(100, Math.round(row.usedPct))"
-              :status="row.usedPct >= 90 ? 'exception' : row.usedPct >= 75 ? 'warning' : 'success'" />
-          </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+        <el-row :gutter="16" class="charts">
+          <el-col :span="8">
+            <el-card shadow="never">
+              <template #header>CPU 使用率 (%)</template>
+              <LineChart :series="cpuSeries" :height="200" />
+            </el-card>
+          </el-col>
+          <el-col :span="8">
+            <el-card shadow="never">
+              <template #header>内存使用率 (%)</template>
+              <LineChart :series="memSeries" :height="200" />
+            </el-card>
+          </el-col>
+          <el-col :span="8">
+            <el-card shadow="never">
+              <template #header>网络 (Mbps)</template>
+              <LineChart :series="netSeries" :height="200" :y-formatter="bpsFmt" />
+            </el-card>
+          </el-col>
+        </el-row>
 
-    <el-card shadow="never" class="block">
-      <el-tabs v-model="tab">
-        <el-tab-pane label="进程" name="processes">
-          <el-table :data="processes" size="small" max-height="420">
+        <el-card shadow="never" class="block">
+          <template #header>磁盘</template>
+          <el-table :data="disks" size="small">
+            <el-table-column prop="mount" label="挂载点" min-width="140" />
+            <el-table-column label="容量" width="110">
+              <template #default="{ row }">{{ fmtSize(row.total) }}</template>
+            </el-table-column>
+            <el-table-column label="已用" width="110">
+              <template #default="{ row }">{{ fmtSize(row.used) }}</template>
+            </el-table-column>
+            <el-table-column label="使用率" min-width="200">
+              <template #default="{ row }">
+                <el-progress :percentage="Math.min(100, Math.round(row.usedPct))"
+                  :status="row.usedPct >= 90 ? 'exception' : row.usedPct >= 75 ? 'warning' : 'success'" />
+              </template>
+            </el-table-column>
+          </el-table>
+        </el-card>
+      </el-tab-pane>
+
+      <el-tab-pane :label="`进程 (${processes.length})`" name="processes">
+        <el-card shadow="never" class="block">
+          <div class="tab-toolbar">
+            <span class="tab-hint">最近一次采集的 Top 进程</span>
+            <el-button size="small" @click="loadSamples">刷新样本</el-button>
+          </div>
+          <el-table :data="processes" size="small" max-height="560">
             <el-table-column prop="pid" label="PID" width="90" />
             <el-table-column prop="name" label="名称" min-width="160" />
             <el-table-column prop="user" label="用户" width="130" />
@@ -103,10 +113,16 @@
             </el-table-column>
             <el-table-column prop="cmdline" label="命令行" min-width="220" show-overflow-tooltip />
           </el-table>
-        </el-tab-pane>
-        <el-tab-pane :label="`服务 (${activeServiceCount} 运行中)`" name="services">
-          <el-input v-model="serviceFilter" placeholder="筛选服务名" clearable style="width: 220px; margin-bottom: 12px" />
-          <el-table :data="filteredServices" size="small" max-height="420">
+        </el-card>
+      </el-tab-pane>
+
+      <el-tab-pane :label="`服务 (${activeServiceCount} 运行中)`" name="services">
+        <el-card shadow="never" class="block">
+          <div class="tab-toolbar">
+            <el-input v-model="serviceFilter" placeholder="筛选服务名" clearable style="width: 240px" />
+            <el-button size="small" @click="loadSamples">刷新样本</el-button>
+          </div>
+          <el-table :data="filteredServices" size="small" max-height="560">
             <el-table-column prop="name" label="名称" min-width="200" />
             <el-table-column prop="description" label="描述" min-width="200" show-overflow-tooltip />
             <el-table-column label="状态" width="100">
@@ -121,9 +137,9 @@
             </el-table-column>
             <el-table-column prop="mainPid" label="PID" width="90" />
           </el-table>
-        </el-tab-pane>
-      </el-tabs>
-    </el-card>
+        </el-card>
+      </el-tab-pane>
+    </el-tabs>
 
     <el-dialog v-model="keysOpen" title="Agent 密钥" width="560px">
       <template v-if="newKey">
@@ -207,7 +223,7 @@ const netSeries = ref([])
 const processes = ref([])
 const services = ref([])
 const serviceFilter = ref('')
-const tab = ref('processes')
+const activeTab = ref('overview')
 const disks = ref([])
 
 const keysOpen = ref(false)
@@ -306,6 +322,11 @@ async function loadSamples() {
 
 async function refreshAll() {
   await Promise.all([loadHost(), loadHistory(), loadSamples()])
+}
+
+function onTabChange(name) {
+  // Refresh the slower process/service samples when their tab is opened.
+  if (name === 'processes' || name === 'services') loadSamples()
 }
 
 async function genKey() {
@@ -407,4 +428,27 @@ onBeforeUnmount(() => timer && clearInterval(timer))
 .charts { margin-bottom: 16px; }
 .block { margin-bottom: 16px; }
 .key-alert { margin-bottom: 12px; }
+
+.host-tabs :deep(.el-tabs__content) {
+  overflow: visible;
+}
+
+.overview-toolbar,
+.tab-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.overview-title {
+  font-weight: 650;
+  font-size: 14px;
+}
+
+.tab-hint {
+  color: var(--db-muted);
+  font-size: 12px;
+}
 </style>

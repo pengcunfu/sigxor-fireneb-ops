@@ -64,7 +64,7 @@ make run
 - 忘记密码时（会替换所有管理员账号）：
 
 ```bash
-./bin/databak -config config.yaml -reset-admin
+./bin/fireneb-ops -config config.yaml -reset-admin
 ```
 
 不用 Make 时：
@@ -246,7 +246,7 @@ Base URL 即平台地址。应用侧统一使用 `X-API-Key`。
 - 前端已嵌入二进制，不需要单独部署静态站点；修改前端后先 `make build-web`
 - 交叉编译：`make dist`（linux/amd64、linux/arm64，`CGO_ENABLED=0`）
 - systemd / Nginx / COS 子账号最小权限 / 自身元数据备份：见 [`docs/DEPLOY.md`](docs/DEPLOY.md)
-- 本机开发可用 `make build` 后 `./bin/databak -config config.yaml`
+- 本机开发可用 `make build` 后 `./bin/fireneb-ops -config config.yaml`
 
 ## 测试
 

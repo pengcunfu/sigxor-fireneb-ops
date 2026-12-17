@@ -60,7 +60,7 @@ type Notify struct {
 // Defaults are development-friendly: a non-privileged port and data under ./data.
 func Defaults() Config {
 	return Config{
-		Listen:         ":8095",
+		Listen:         "127.0.0.1:8095",
 		DataDir:        "./data",
 		JWTSecret:      "",
 		MaxUploadBytes: 2 << 30, // 2 GiB

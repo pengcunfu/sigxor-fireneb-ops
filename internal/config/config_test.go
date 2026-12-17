@@ -23,8 +23,8 @@ func TestDefaultsWithoutFile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	if cfg.Listen != ":8095" {
-		t.Fatalf("listen = %q, want :8095", cfg.Listen)
+	if cfg.Listen != "127.0.0.1:8095" {
+		t.Fatalf("listen = %q, want 127.0.0.1:8095", cfg.Listen)
 	}
 	wantDB := filepath.Join("data", "databak.db")
 	if cfg.DBPath != wantDB {
