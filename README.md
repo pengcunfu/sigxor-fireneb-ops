@@ -38,7 +38,7 @@ SQLite 只保存元数据，备份文件写入腾讯云 COS（也支持本地目
 - **心跳上报**：应用定时上报实例状态，超时自动标记离线；恢复时产生事件。
 - **服务器监控**：agent 通过 WebSocket 长连接上报 CPU / 内存 / 负载 / 磁盘 / IO / 网卡 / Top 进程 / 系统服务；支持在后台通过 SSH 一键安装 `fireneb-ops-agent`（Linux + systemd），服务器详情页与列表可直接打开 SSH 终端。
 - **事件与通知**：探针异常 / 恢复、心跳超时 / 恢复、备份逾期统一记录，可确认；支持通用 JSON webhook。
-- **内嵌后台**：Vue 3 + Vite + Element Plus，构建产物随桌面程序发布；登录、概览、应用、备份库、探针、事件、设置一应俱全。
+- **内嵌后台**：Vue 3 + Vite + Element Plus，构建产物随桌面程序发布；概览、应用、备份库、探针、事件、设置一应俱全。
 - **文档中心**：`/docs` 在线浏览 API 与 OpenAPI；Markdown 源文件在 `docs/`，构建后随桌面程序发布。
 
 ## 技术栈
@@ -66,10 +66,10 @@ make desktop  # 正式构建
 - 不需要把平台部署到服务器，直接在自己的电脑上运行桌面版即可：桌面版通过 SSH 登录服务器安装
   `fireneb-ops-agent`，并保持一条 SSH 反向隧道，把服务器上 agent 通过 WebSocket 发到
   `127.0.0.1:18095` 的数据转发回本机，因此桌面电脑即使位于 NAT 后面也能收到监控数据。
-- 内嵌 HTTP 服务只监听 `127.0.0.1` 的随机端口，WebView 加载该地址；登录、SPA 路由、下载和
+- 内嵌 HTTP 服务只监听 `127.0.0.1` 的随机端口，WebView 加载该地址；SPA 路由、下载和
   WebSocket SSH 终端与浏览器网页完全一致。
 - 本地端口首次启动后固定写入 `<数据目录>/listen_port` 并在后续启动复用，保证 WebView 的
-  localStorage 来源稳定；登录有效期 30 天，关闭再打开桌面版不需要重新登录。
+  localStorage 来源稳定；管理员会话有效期 30 天，桌面版启动时自动建立会话，无需登录。
 - 数据目录：Windows `%APPDATA%\FirenebOps\data`，macOS `~/Library/Application Support/FirenebOps/data`，
   Linux `~/.config/FirenebOps/data`；可用 `-data-dir` 或环境变量 `DATABAK_DATA_DIR` 覆盖。
 - 日志：`<数据目录>/logs/fireneb-ops.log`。
@@ -85,8 +85,7 @@ make desktop  # 正式构建
 
 首次启动：
 
-- 默认管理员 `admin@fireneb.com` / `password`，登录后请立即修改。
-- 忘记密码时可删除数据目录中的 `databak.db` 重新初始化（注意会丢失已有元数据），或直接修改数据库。
+- 桌面版启动后自动进入控制台，不需要登录界面；管理员账号在首次启动时自动创建。
 
 ### 前端开发
 
@@ -191,7 +190,7 @@ Base URL 为桌面版本地 HTTP 服务地址（保存在 `<数据目录>/listen
 
 完整字段、错误码、curl 示例见 [`docs/API.md`](docs/API.md)；OpenAPI 3 定义见 [`docs/openapi.yaml`](docs/openapi.yaml)，运行时可访问 `/api/openapi.yaml`。
 
-管理 API（`/api/*`）使用登录后的 JWT，供内嵌后台使用，端点清单同样在 `docs/API.md`。
+管理 API（`/api/*`）使用桌面会话 JWT，供内嵌后台使用，端点清单同样在 `docs/API.md`。
 
 ### 备份类型
 
@@ -259,7 +258,7 @@ scripts/                API 与 UI 冒烟测试
 
 ## 安全与非目标
 
-- 管理后台使用 JWT；API Key 只存 SHA-256；登录密码 bcrypt（cost 12）。
+- 管理 API 使用 JWT，桌面版启动时自动签发本地会话；API Key 只存 SHA-256；登录密码 bcrypt（cost 12）。
 - 下载直链使用 5 分钟预签名；存储桶保持私有，不要打开公有读。
 - 备份内容未在应用层加密；敏感数据请在「设置 → 备份存储」启用 COS 服务端加密（AES256），或在脚本中自行加密。
 - 直传模式下 SHA-256 由客户端上报，平台通过 HEAD 校验对象存在与大小，但不会下载对象重新计算哈希；需要服务端强校验时请改用本地后端。

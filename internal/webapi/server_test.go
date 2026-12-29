@@ -238,6 +238,52 @@ func TestLoginAndAuthGuards(t *testing.T) {
 	}
 }
 
+func TestDesktopLogin(t *testing.T) {
+	h := newHarness(t)
+	if status, _ := h.do("POST", "/api/auth/desktop", "", map[string]string{"secret": "x"}); status != http.StatusNotFound {
+		t.Fatalf("desktop login without desktop mode = %d", status)
+	}
+
+	h.cfg.Desktop = true
+	h.cfg.DesktopSecret = "desktop-secret"
+	ts := httptest.NewServer(webapi.New(h.cfg).Handler())
+	t.Cleanup(ts.Close)
+
+	post := func(secret string) (int, map[string]any) {
+		t.Helper()
+		body, _ := json.Marshal(map[string]string{"secret": secret})
+		resp, err := http.Post(ts.URL+"/api/auth/desktop", "application/json", bytes.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var out map[string]any
+		_ = json.NewDecoder(resp.Body).Decode(&out)
+		return resp.StatusCode, out
+	}
+	if status, _ := post("wrong"); status != http.StatusUnauthorized {
+		t.Fatalf("wrong desktop secret status = %d", status)
+	}
+	status, out := post("desktop-secret")
+	if status != http.StatusOK {
+		t.Fatalf("desktop login status = %d", status)
+	}
+	token, _ := out["token"].(string)
+	if token == "" {
+		t.Fatalf("desktop login returned no token: %v", out)
+	}
+	req, _ := http.NewRequest("GET", ts.URL+"/api/me", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("desktop token /api/me status = %d", resp.StatusCode)
+	}
+}
+
 func TestAppCRUD(t *testing.T) {
 	h := newHarness(t)
 	token := h.login()

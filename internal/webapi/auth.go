@@ -2,6 +2,7 @@ package webapi
 
 import (
 	"context"
+	"crypto/subtle"
 	"errors"
 	"net/http"
 	"strconv"
@@ -99,6 +100,14 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "无法生成会话")
 		return
 	}
+	s.setSessionCookie(w, r, tok)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"token": tok,
+		"user":  adminJSON(u),
+	})
+}
+
+func (s *Server) setSessionCookie(w http.ResponseWriter, r *http.Request, tok string) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookie,
 		Value:    tok,
@@ -108,6 +117,41 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		Secure:   r.TLS != nil,
 		MaxAge:   int(s.tokens.ttl.Seconds()),
 	})
+}
+
+type desktopLoginRequest struct {
+	Secret string `json:"secret"`
+}
+
+// desktopLogin issues an admin session for the desktop WebView without a
+// password form. The caller must present the per-launch secret embedded in the
+// desktop splash page, so other local callers and the agent SSH tunnel cannot
+// open a session through this endpoint.
+func (s *Server) desktopLogin(w http.ResponseWriter, r *http.Request) {
+	if !s.cfg.Desktop || s.cfg.DesktopSecret == "" {
+		writeError(w, http.StatusNotFound, "接口不存在")
+		return
+	}
+	var req desktopLoginRequest
+	if err := decodeJSON(r, &req); err != nil {
+		writeError(w, http.StatusBadRequest, "请求体格式错误")
+		return
+	}
+	if subtle.ConstantTimeCompare([]byte(req.Secret), []byte(s.cfg.DesktopSecret)) != 1 {
+		writeError(w, http.StatusUnauthorized, "桌面会话校验失败")
+		return
+	}
+	u, err := s.cfg.Users.FirstActive()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "未找到管理员账号")
+		return
+	}
+	tok, err := s.tokens.issue(u.ID, u.Username)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "无法生成会话")
+		return
+	}
+	s.setSessionCookie(w, r, tok)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"token": tok,
 		"user":  adminJSON(u),

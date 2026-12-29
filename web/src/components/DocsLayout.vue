@@ -18,8 +18,7 @@
 
         <div class="docs-actions">
           <a class="repo-link" href="/api/openapi.yaml" target="_blank" rel="noreferrer">openapi.yaml</a>
-          <el-button v-if="store.token" type="primary" @click="goConsole">进入控制台</el-button>
-          <el-button v-else type="primary" @click="goLogin">登录</el-button>
+          <el-button type="primary" @click="goConsole">进入控制台</el-button>
         </div>
       </div>
     </header>
@@ -36,16 +35,11 @@
 
 <script setup>
 import { useRouter } from 'vue-router'
-import { store } from '../store'
 
 const router = useRouter()
 
 function goConsole() {
   router.push('/overview')
-}
-
-function goLogin() {
-  router.push({ name: 'login' })
 }
 </script>
 

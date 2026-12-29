@@ -44,7 +44,8 @@ make desktop  # 正式构建
   最大 1600×900（DIP）。不要恢复全屏启动。
 - 数据目录：`os.UserConfigDir()/FirenebOps/data`，可用 `-data-dir` 或
   `DATABAK_DATA_DIR` 覆盖；日志在同目录的 `logs/fireneb-ops.log`。
-- 登录状态：本地监听端口保存在 `<数据目录>/listen_port` 并在后续启动复用，WebView 的
-  localStorage 来源因此保持稳定；桌面模式登录有效期为 30 天，重新打开无需再次登录。
+- 会话：本地监听端口保存在 `<数据目录>/listen_port` 并在后续启动复用，WebView 的
+  localStorage 来源因此保持稳定。桌面版启动时把一次性启动密钥写入 splash 页面，前端用它
+  调用 `/api/auth/desktop` 自动建立管理员会话，不需要登录界面；会话有效期为 30 天。
 - 隧道由 `internal/tunnel` 维护，远端固定监听 `127.0.0.1:18095`。这个端口是
   agent 配置的一部分，**不要随意修改**；改了必须重新安装所有 agent。

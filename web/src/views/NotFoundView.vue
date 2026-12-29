@@ -5,8 +5,8 @@
       <h2>页面不存在</h2>
       <p class="muted">你访问的地址可能已经移动，或者从未存在。</p>
       <div class="actions">
-        <el-button type="primary" @click="router.push(store.token ? '/overview' : '/login')">
-          {{ store.token ? '返回概览' : '去登录' }}
+        <el-button type="primary" @click="router.push('/overview')">
+          返回概览
         </el-button>
         <el-button @click="router.push('/docs')">查看文档</el-button>
       </div>
@@ -16,7 +16,6 @@
 
 <script setup>
 import { useRouter } from 'vue-router'
-import { store } from '../store'
 
 const router = useRouter()
 </script>

@@ -6,13 +6,11 @@ info:
     备份与探活管理平台的接入 API。
 
     - 应用接入使用 `X-API-Key`（每个应用一把，只能访问自己的数据）。
-    - 管理后台使用 `POST /api/auth/login` 获取的 JWT；完整管理端点见 docs/API.md。
+    - 管理后台由桌面版通过 `POST /api/auth/desktop` 自动登录；脚本也可使用 `POST /api/auth/login` 获取 JWT；完整管理端点见 docs/API.md。
     - 备份文件存放在腾讯云 COS 时，上传走 presign + complete 直传（文件不经过平台），下载接口返回 302 到短期预签名 URL，客户端需要跟随重定向。
 servers:
-  - url: http://localhost:8095
-    description: 本地开发
-  - url: https://bak.example.com
-    description: 生产示例
+  - url: http://127.0.0.1:8095
+    description: 桌面版本地 HTTP 服务（实际端口见数据目录 listen_port）
 tags:
   - name: 平台
   - name: 应用
@@ -73,6 +71,41 @@ paths:
                       displayName: { type: string }
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /api/auth/desktop:
+    post:
+      tags: [管理]
+      operationId: desktopLogin
+      summary: 桌面版自动登录
+      description: 仅桌面模式可用，需携带桌面进程写入 splash 页面的启动密钥。
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [secret]
+              properties:
+                secret: { type: string }
+      responses:
+        '200':
+          description: 登录成功；同时设置仅用于下载的 HttpOnly Cookie
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token: { type: string }
+                  user:
+                    type: object
+                    properties:
+                      id: { type: integer }
+                      username: { type: string }
+                      displayName: { type: string }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: 非桌面模式
   /api/v1/status:
     get:
       tags: [应用]

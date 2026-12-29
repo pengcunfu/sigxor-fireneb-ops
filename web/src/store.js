@@ -1,27 +1,50 @@
 import { api } from './api'
-import { clearSession, session, setSession, setSiteName } from './session'
+import { session, setSession, setSiteName } from './session'
 
 export const store = session
 
+const DESKTOP_SECRET_KEY = 'databak_desktop_secret'
+
 let appsPromise = null
 
-export async function login(username, password) {
-  const data = await api.post('/api/auth/login', { username, password })
-  setSession(data.token, data.user)
-  await bootstrap()
-  return data
+// readDesktopSecret picks the per-launch secret from the URL hash placed by the
+// desktop splash page, stores it for reloads, and removes it from the address
+// bar.
+function readDesktopSecret() {
+  try {
+    const match = window.location.hash.match(/(?:^#|&)desktop=([a-f0-9]+)/)
+    if (match) {
+      sessionStorage.setItem(DESKTOP_SECRET_KEY, match[1])
+      window.history.replaceState(null, '', window.location.pathname + window.location.search)
+      return match[1]
+    }
+    return sessionStorage.getItem(DESKTOP_SECRET_KEY) || ''
+  } catch {
+    return ''
+  }
 }
 
-export async function logout() {
+// desktopLogin opens the local admin session without a login form. The
+// desktop process embeds a secret in the splash page; non-desktop callers
+// cannot use this endpoint.
+export async function desktopLogin() {
+  const secret = readDesktopSecret()
+  if (session.token) return true
+  if (!secret) return false
   try {
-    await api.post('/api/auth/logout')
+    const res = await fetch('/api/auth/desktop', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ secret }),
+    })
+    if (!res.ok) return false
+    const data = await res.json()
+    setSession(data.token, data.user)
+    await bootstrap()
+    return true
   } catch {
-    // The local session is dropped even if the server call fails.
+    return false
   }
-  clearSession()
-  store.settings = null
-  store.apps = null
-  appsPromise = null
 }
 
 export async function bootstrap() {

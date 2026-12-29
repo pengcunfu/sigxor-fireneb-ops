@@ -65,7 +65,11 @@ type Config struct {
 	// Desktop turns on the desktop-specific agent flow: installs receive the
 	// reverse-tunnel URL instead of the request origin. AgentServerURL and
 	// TunnelStatus are wired to the tunnel manager by the desktop app.
-	Desktop        bool
+	Desktop bool
+	// DesktopSecret authorizes /api/auth/desktop. The desktop process embeds
+	// it in the splash page so the WebView can open a session without a login
+	// form while other local callers and the agent tunnel cannot.
+	DesktopSecret  string
 	AgentServerURL func(hostID uint) string
 	TunnelStatus   func(hostID uint) (state, errMsg string)
 }
@@ -133,6 +137,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/openapi.yaml", s.openapiDoc)
 	mux.HandleFunc("GET /api/docs/{name}", s.docFile)
 	mux.HandleFunc("POST /api/auth/login", s.limit(s.limiter, s.login))
+	mux.HandleFunc("POST /api/auth/desktop", s.desktopLogin)
 	mux.HandleFunc("POST /api/auth/logout", s.logout)
 
 	// license verification for client software (public, rate limited harder)

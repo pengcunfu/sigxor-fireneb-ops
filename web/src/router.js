@@ -1,7 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import AppLayout from './components/AppLayout.vue'
 import DocsLayout from './components/DocsLayout.vue'
-import LoginView from './views/LoginView.vue'
 import OverviewView from './views/OverviewView.vue'
 import AppsView from './views/AppsView.vue'
 import AppDetailView from './views/AppDetailView.vue'
@@ -16,14 +15,9 @@ import EventsView from './views/EventsView.vue'
 import SettingsView from './views/SettingsView.vue'
 import NotFoundView from './views/NotFoundView.vue'
 import { session } from './session'
+import { desktopLogin } from './store'
 
 const routes = [
-  {
-    path: '/login',
-    name: 'login',
-    component: LoginView,
-    meta: { public: true, title: '登录' },
-  },
   {
     path: '/',
     component: AppLayout,
@@ -85,12 +79,9 @@ const router = createRouter({
   },
 })
 
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
   if (!to.meta.public && !session.token) {
-    return { name: 'login', query: { redirect: to.fullPath } }
-  }
-  if (to.name === 'login' && session.token) {
-    return { path: '/overview' }
+    if (!(await desktopLogin())) return { name: 'docs-home' }
   }
   return true
 })

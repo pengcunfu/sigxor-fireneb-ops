@@ -10,6 +10,8 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -58,22 +60,29 @@ func main() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
+	desktopSecret := randomDesktopSecret()
+	if desktopSecret == "" {
+		slog.Error("generate desktop session secret")
+		os.Exit(1)
+	}
+
 	var inst *app.Instance
 	var startErr error
 	if err := cfg.Validate(); err != nil {
 		startErr = err
 	} else {
 		inst, startErr = app.Start(ctx, &cfg, app.Options{
-			Version:    version,
-			Desktop:    true,
-			SessionTTL: 30 * 24 * time.Hour,
+			Version:       version,
+			Desktop:       true,
+			DesktopSecret: desktopSecret,
+			SessionTTL:    30 * 24 * time.Hour,
 		})
 	}
 	if startErr != nil {
 		slog.Error("desktop start", "err", startErr)
 	}
 
-	handler := bootstrapHandler(inst, startErr, dataDir)
+	handler := bootstrapHandler(inst, startErr, dataDir, desktopSecret)
 
 	err = wails.Run(&options.App{
 		Title:            "燧岚运维台",
@@ -108,6 +117,14 @@ func main() {
 		_ = inst.Shutdown(shutdownCtx)
 	}
 	stop()
+}
+
+func randomDesktopSecret() string {
+	buf := make([]byte, 16)
+	if _, err := rand.Read(buf); err != nil {
+		return ""
+	}
+	return hex.EncodeToString(buf)
 }
 
 // resolveDataDir keeps desktop state out of the installation directory.
@@ -209,7 +226,7 @@ func (f fanout) Write(p []byte) (int, error) {
 // redirects to the local server origin, which is what makes the page a normal
 // same-origin web app (cookies and WebSockets included). On startup failure it
 // renders a diagnostic page instead of an empty window.
-func bootstrapHandler(inst *app.Instance, startErr error, dataDir string) http.Handler {
+func bootstrapHandler(inst *app.Instance, startErr error, dataDir, desktopSecret string) http.Handler {
 	if startErr != nil || inst == nil {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -224,16 +241,20 @@ func bootstrapHandler(inst *app.Instance, startErr error, dataDir string) http.H
 		if r.URL.Path == "/" || r.URL.Path == "" {
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.Header().Set("Cache-Control", "no-store")
-			_, _ = io.WriteString(w, splashPage(dest))
+			_, _ = io.WriteString(w, splashPage(dest, desktopSecret))
 			return
 		}
 		http.Redirect(w, r, dest, http.StatusFound)
 	})
 }
 
-func splashPage(dest string) string {
-	escaped := html.EscapeString(dest)
-	quoted, _ := json.Marshal(dest)
+func splashPage(dest, desktopSecret string) string {
+	redirect := dest
+	if desktopSecret != "" {
+		redirect += "#desktop=" + desktopSecret
+	}
+	escaped := html.EscapeString(redirect)
+	quoted, _ := json.Marshal(redirect)
 	return `<!doctype html>
 <html lang="zh-CN">
 <head>

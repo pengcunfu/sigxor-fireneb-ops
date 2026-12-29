@@ -315,32 +315,6 @@
       </el-form>
         </el-tab-pane>
 
-        <el-tab-pane label="账号安全" name="security">
-      <el-card shadow="never" class="panel-card">
-        <template #header><span class="panel-title">修改密码</span></template>
-        <el-form label-position="top">
-          <el-row :gutter="16">
-            <el-col :xs="24" :sm="8">
-              <el-form-item label="当前密码">
-                <el-input v-model="passwordForm.currentPassword" type="password" show-password autocomplete="current-password" />
-              </el-form-item>
-            </el-col>
-            <el-col :xs="24" :sm="8">
-              <el-form-item label="新密码">
-                <el-input v-model="passwordForm.newPassword" type="password" show-password autocomplete="new-password" />
-              </el-form-item>
-            </el-col>
-            <el-col :xs="24" :sm="8">
-              <el-form-item label="确认新密码">
-                <el-input v-model="passwordForm.confirmPassword" type="password" show-password autocomplete="new-password" />
-              </el-form-item>
-            </el-col>
-          </el-row>
-          <el-button :loading="savingPassword" @click="changePassword">修改密码</el-button>
-        </el-form>
-      </el-card>
-        </el-tab-pane>
-
         <el-tab-pane label="接口与文档" name="docs">
       <el-card shadow="never" class="panel-card">
         <template #header><span class="panel-title">接口与文档</span></template>
@@ -355,7 +329,7 @@
           </a>
         </div>
         <div class="hint-line">
-          开放 API 使用 <span class="mono">X-API-Key</span> 认证；管理 API 使用登录后的 JWT。
+          开放 API 使用 <span class="mono">X-API-Key</span> 认证；管理 API 使用桌面会话 JWT。
         </div>
       </el-card>
         </el-tab-pane>
@@ -409,11 +383,8 @@ const storageForm = reactive({
   },
 })
 
-const passwordForm = reactive({ currentPassword: '', newPassword: '', confirmPassword: '' })
-
 const savingSettings = ref(false)
 const savingStorage = ref(false)
-const savingPassword = ref(false)
 const testingWebhook = ref(false)
 const testingStorage = ref(false)
 
@@ -604,30 +575,6 @@ async function testStorage() {
     if (err.message !== 'unauthorized') ElMessage.error(err.message)
   } finally {
     testingStorage.value = false
-  }
-}
-
-async function changePassword() {
-  if (passwordForm.newPassword !== passwordForm.confirmPassword) {
-    ElMessage.error('两次输入的新密码不一致')
-    return
-  }
-  if (passwordForm.newPassword.length < 8) {
-    ElMessage.error('新密码至少 8 位')
-    return
-  }
-  savingPassword.value = true
-  try {
-    await api.patch('/api/me', {
-      currentPassword: passwordForm.currentPassword,
-      newPassword: passwordForm.newPassword,
-    })
-    Object.assign(passwordForm, { currentPassword: '', newPassword: '', confirmPassword: '' })
-    ElMessage.success('密码已修改')
-  } catch (err) {
-    if (err.message !== 'unauthorized') ElMessage.error(err.message)
-  } finally {
-    savingPassword.value = false
   }
 }
 </script>

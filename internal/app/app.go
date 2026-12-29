@@ -42,6 +42,8 @@ type Options struct {
 	// Desktop enables the reverse SSH tunnel and seeds the embedded agent
 	// binaries into <data_dir>/updates.
 	Desktop bool
+	// DesktopSecret authorizes the desktop WebView's automatic session.
+	DesktopSecret string
 	// SessionTTL overrides the admin login lifetime. Zero keeps the web
 	// default (24 hours); the desktop uses 30 days.
 	SessionTTL time.Duration
@@ -254,6 +256,7 @@ func Start(parent context.Context, cfg *config.Config, opts Options) (*Instance,
 
 		tun := tunnel.New(hosts, secret.New(jwtSecret), logger)
 		apiCfg.Desktop = true
+		apiCfg.DesktopSecret = opts.DesktopSecret
 		apiCfg.AgentServerURL = tun.ServerURL
 		apiCfg.TunnelStatus = tun.Status
 		inst.tunnel = tun

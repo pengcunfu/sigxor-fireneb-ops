@@ -67,6 +67,20 @@ func (s *AdminStore) Authenticate(username, password string) (*AdminUser, error)
 	return &u, nil
 }
 
+// FirstActive returns the first active admin account. The desktop app uses it
+// to issue an automatic session without a login form.
+func (s *AdminStore) FirstActive() (*AdminUser, error) {
+	var u AdminUser
+	err := s.db.Where("is_active = ?", true).Order("id").First(&u).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &u, nil
+}
+
 func (s *AdminStore) GetByID(id uint) (*AdminUser, error) {
 	var u AdminUser
 	if err := s.db.First(&u, id).Error; err != nil {

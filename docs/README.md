@@ -102,7 +102,7 @@ curl -X POST "$BASE_URL/api/v1/licenses/activate" \
 
 ## 接入流程（备份）
 
-1. 登录后台，在「应用」页新建应用。
+1. 打开后台，在「应用」页新建应用。
 2. 在应用详情页新建 API 密钥，复制只显示一次的 `dbk_...`。
 3. 在目标服务器上调用开放 API 上传备份：
 
@@ -136,7 +136,7 @@ make pc       # 开发模式：wails dev，Go 热重载 + DevTools
 make desktop  # 正式构建，产物：desktop/build/bin/fireneb-ops.exe
 ```
 
-首次启动后使用默认管理员 `admin@fireneb.com` / `password` 登录，登录后请立即修改密码。数据目录默认在系统用户配置目录下的 `FirenebOps/data`（Windows 为 `%APPDATA%\FirenebOps\data`），可用 `-data-dir` 或 `DATABAK_DATA_DIR` 覆盖。
+桌面版启动后自动进入控制台，不需要登录界面。数据目录默认在系统用户配置目录下的 `FirenebOps/data`（Windows 为 `%APPDATA%\FirenebOps\data`），可用 `-data-dir` 或 `DATABAK_DATA_DIR` 覆盖。
 
 前端与 agent 构建：
 
@@ -168,7 +168,7 @@ examples/               各数据库的备份接入脚本
 
 ## 安全提示
 
-- 管理后台使用 JWT；API Key 与 Agent Key 只存 SHA-256 且前缀隔离（`dbk_` / `agk_`）；登录密码使用 bcrypt；登录连续失败 5 次锁定 15 分钟。
+- 管理 API 使用 JWT，桌面版启动时自动签发本地会话；API Key 与 Agent Key 只存 SHA-256 且前缀隔离（`dbk_` / `agk_`）；登录密码使用 bcrypt；登录连续失败 5 次锁定 15 分钟。
 - 授权验证端点公开但按 IP 限流；正式对外建议把授权绑定到应用并要求 `app_key`。
 - 下载直链使用短期预签名；存储桶保持私有，不要打开公有读。
 - 备份内容未在应用层加密；敏感数据请启用 COS 服务端加密（AES256），或在脚本中自行加密。

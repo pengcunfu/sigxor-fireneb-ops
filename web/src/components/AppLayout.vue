@@ -81,10 +81,6 @@
             <el-icon><Refresh /></el-icon>
             <span class="hide-sm">刷新</span>
           </el-button>
-          <el-button text type="danger" @click="doLogout">
-            <el-icon><SwitchButton /></el-icon>
-            <span class="hide-sm">退出</span>
-          </el-button>
         </div>
       </el-header>
       <el-main class="app-main">
@@ -96,7 +92,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import {
   Aim,
   Bell,
@@ -110,16 +106,14 @@ import {
   Odometer,
   Refresh,
   Setting,
-  SwitchButton,
   Warning,
 } from '@element-plus/icons-vue'
-import { logout, store } from '../store'
+import { store } from '../store'
 import { api } from '../api'
 
 const DEFAULT_SITE_NAME = '燧岚运维台'
 
 const route = useRoute()
-const router = useRouter()
 const collapsed = ref(window.innerWidth < 900)
 const version = ref('')
 
@@ -147,11 +141,6 @@ const activeMenu = computed(() => {
 
 function reload() {
   window.location.reload()
-}
-
-async function doLogout() {
-  await logout()
-  router.push({ name: 'login' })
 }
 </script>
 

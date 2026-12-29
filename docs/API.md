@@ -67,11 +67,12 @@ Agent Key 在后台「服务器详情 → Agent 密钥」创建，**明文只显
 Authorization: Bearer <JWT>
 ```
 
-JWT 由 `POST /api/auth/login` 获取，默认 24 小时有效（桌面版 30 天）。
+JWT 由桌面版自动登录接口 `POST /api/auth/desktop` 签发（前端启动时用 splash 页面携带的启动密钥调用），
+也可由 `POST /api/auth/login` 获取；默认 24 小时有效（桌面版 30 天）。
 
 ### 2.3 浏览器下载
 
-登录响应会同时设置 `dbk_token` HttpOnly + SameSite=Lax Cookie，**仅下载端点**接受该 Cookie，
+登录或桌面自动登录响应会同时设置 `dbk_token` HttpOnly + SameSite=Lax Cookie，**仅下载端点**接受该 Cookie，
 因此后台的 `<a href>` 下载链接可以直接使用。其余写操作只接受 Bearer，避免 CSRF。
 
 ## 3. 开放 API（应用侧）
@@ -476,6 +477,7 @@ POST /api/v1/licenses/activate
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | POST | `/api/auth/login` | `{username,password}` → `{token,user}`，并设置下载 Cookie |
+| POST | `/api/auth/desktop` | 桌面版自动登录：`{secret}` → `{token,user}`，并设置下载 Cookie |
 | POST | `/api/auth/logout` | 清除 Cookie |
 | GET | `/api/me` | 当前管理员 |
 | PATCH | `/api/me` | 修改显示名 / 密码（`currentPassword` + `newPassword`） |
@@ -511,8 +513,11 @@ POST /api/v1/licenses/activate
 
 ### 4.1 登录
 
-首次启动的默认管理员为 `admin@fireneb.com` / `password`（请尽快修改）。
-忘记密码时可删除数据目录中的 `databak.db` 重新初始化（会丢失已有元数据），或直接修改数据库。
+桌面版不需要登录界面：桌面进程启动时生成一次性密钥并写入 splash 页面 URL hash，前端据此调用
+`POST /api/auth/desktop` 自动建立管理员会话。该接口仅在桌面模式下可用，非桌面模式返回 `404`，
+密钥错误返回 `401`；密钥不出现在本地 HTTP 服务的页面或日志中，其他本机进程与 agent 隧道无法获取。
+
+脚本或调试仍可使用密码登录（首次启动的默认管理员为 `admin@fireneb.com` / `password`）：
 
 ```bash
 curl -sS -X POST "$DATABAK_URL/api/auth/login" \
@@ -750,7 +755,7 @@ SSH 用户为 root 或具备免密 sudo；当前不校验远端主机指纹。
 
 `GET /api/hosts/{id}/terminal` 通过 WebSocket 提供交互式 SSH 终端：二进制帧承载终端输出，
 文本帧作为键盘输入；发送 `{"type":"resize","cols":120,"rows":40}` 可调整 PTY 大小。
-握手使用登录 Cookie（`dbk_token`）鉴权，因此需要先登录。
+握手使用桌面会话 Cookie（`dbk_token`）鉴权，桌面版自动登录后即可使用。
 
 ### 4.9 指标告警规则
 
@@ -806,16 +811,3 @@ verify 必须携带该应用的 `app_key`。所有写操作自动记录审计日
 - 服务器监控：快照默认保留 7 天、进程样本 2 天、服务状态 3 天（`host_*_retention_days`，可在线调整）；上报间隔建议 ≥30 秒，进程/服务采样 ≥60 秒。
 - 授权验证端点按 IP 限流：每分钟 60 次；登录端点每分钟 300 次，且连续失败 5 次锁定 15 分钟。
 - 平台自身 SQLite 只存元数据；备份对象在 COS（生产）或本地目录（开发）。
-
-## 6. 反向代理注意事项
-
-本地后端的大文件上传/下载需要放大代理限制：
-
-```nginx
-client_max_body_size 0;
-proxy_request_buffering off;
-proxy_read_timeout 3600;
-proxy_send_timeout 3600;
-```
-
-COS 后端的上传与下载都是直连对象存储，不经过 Go 进程，也不受上面的代理请求体限制约束；只有本地后端会占用平台带宽。
