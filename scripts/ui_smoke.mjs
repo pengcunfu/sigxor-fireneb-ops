@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * Headless-Chrome UI smoke test for the Vue + Element Plus admin UI.
- * Launches against an already-running databak and a Chrome instance started
- * with --remote-debugging-port=9222.
+ * Launches against an already-running SigXorOps local HTTP service and a Chrome
+ * instance started with --remote-debugging-port=9222.
  *
  *   chrome --headless=new --remote-debugging-port=9222 --user-data-dir=/tmp/dbk \
  *          http://127.0.0.1:18090/

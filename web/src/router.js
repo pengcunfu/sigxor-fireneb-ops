@@ -60,12 +60,6 @@ const routes = [
         meta: { public: true, page: 'API.md', title: 'API 文档' },
       },
       {
-        path: 'deploy',
-        name: 'docs-deploy',
-        component: () => import('./views/DocsView.vue'),
-        meta: { public: true, page: 'DEPLOY.md', title: '部署文档' },
-      },
-      {
         path: 'openapi',
         name: 'docs-openapi',
         component: () => import('./views/OpenApiView.vue'),

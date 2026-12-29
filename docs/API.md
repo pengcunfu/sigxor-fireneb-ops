@@ -6,7 +6,7 @@ Web 文档中心：`/docs`（公开访问，无需登录）。原始 Markdown �
 
 ## 1. 约定
 
-- Base URL：平台地址，例如 `http://localhost:8095` 或 `https://bak.example.com`。
+- Base URL：桌面版本地 HTTP 服务地址，例如 `http://127.0.0.1:<listen_port>`（端口保存在数据目录的 `listen_port` 文件）。
 - 请求/响应均为 UTF-8。JSON 字段使用 camelCase。
 - 时间：服务端统一以 UTC 存储，响应为 RFC3339（如 `2026-10-30T02:00:20Z`）；查询参数 `from`/`to` 支持 RFC3339 或 `YYYY-MM-DD`。
 - 分页：`page`（默认 1）、`per`（默认 20，最大 100）。
@@ -507,12 +507,12 @@ POST /api/v1/licenses/activate
 | GET/PUT | `/api/storage/config` | 读取 / 保存对象存储配置（存 SQLite，立即生效） |
 | POST | `/api/storage/test` | 写入并删除一个测试对象，验证 COS 凭据/桶权限/网络 |
 | GET | `/api/openapi.yaml` | OpenAPI 文档（免鉴权） |
-| GET | `/api/docs/{name}` | 内嵌 Markdown 文档：`README.md` / `API.md` / `DEPLOY.md`（免鉴权） |
+| GET | `/api/docs/{name}` | 内嵌 Markdown 文档：`README.md` / `API.md`（免鉴权） |
 
 ### 4.1 登录
 
-首次启动的默认管理员为 `admin@fireneb.com` / `password`（内网默认，请尽快修改）。
-忘记密码时用 `databak -config config.yaml -reset-admin` 重置为配置中的账号密码。
+首次启动的默认管理员为 `admin@fireneb.com` / `password`（请尽快修改）。
+忘记密码时可删除数据目录中的 `databak.db` 重新初始化（会丢失已有元数据），或直接修改数据库。
 
 ```bash
 curl -sS -X POST "$DATABAK_URL/api/auth/login" \

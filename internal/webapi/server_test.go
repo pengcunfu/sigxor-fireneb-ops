@@ -537,7 +537,7 @@ func TestPresignRequiresDirectCapableBackend(t *testing.T) {
 func TestDocsAndSPA(t *testing.T) {
 	h := newHarness(t)
 
-	for _, name := range []string{"README.md", "API.md", "DEPLOY.md"} {
+	for _, name := range []string{"README.md", "API.md"} {
 		status, raw := h.getRaw("/api/docs/" + name)
 		if status != http.StatusOK {
 			t.Fatalf("GET /api/docs/%s = %d", name, status)

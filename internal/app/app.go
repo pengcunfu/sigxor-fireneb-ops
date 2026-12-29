@@ -1,6 +1,6 @@
-// Package app boots the SigXorOps platform independently of the transport
-// that presents it. The command-line server and the Wails desktop app both
-// call Start, so storage, background workers and the HTTP API stay identical.
+// Package app boots the SigXorOps platform inside the Wails desktop process.
+// The desktop entry point calls Start, so storage, background workers and the
+// HTTP API stay identical to the embedded web UI.
 package app
 
 import (
@@ -355,29 +355,6 @@ func (i *Instance) Shutdown(ctx context.Context) error {
 	return i.stopErr
 }
 
-// ResetAdmin replaces every admin account with the configured bootstrap
-// account. It is used by the CLI's -reset-admin flag.
-func ResetAdmin(cfg *config.Config) error {
-	if cfg == nil {
-		return errors.New("app: nil config")
-	}
-	if dir := dirOf(cfg.DBPath); dir != "" {
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return fmt.Errorf("create database directory: %w", err)
-		}
-	}
-	db, err := storage.Open(cfg.DBPath)
-	if err != nil {
-		return fmt.Errorf("open database: %w", err)
-	}
-	sqlDB, err := db.DB()
-	if err != nil {
-		return fmt.Errorf("open database handle: %w", err)
-	}
-	defer sqlDB.Close()
-	return resetBootstrapAdmin(storage.NewAdminStore(db), cfg)
-}
-
 // PanelURL turns a listen address into a URL an operator can click. Wildcard
 // hosts (":8095", "0.0.0.0:8095", "[::]:8095") are reported as localhost.
 func PanelURL(addr string) string {
@@ -419,26 +396,6 @@ func bootstrapAdmin(users *storage.AdminStore, cfg *config.Config) error {
 		slog.Warn("正在使用默认管理员密码，请登录后立即修改", "username", username)
 	} else {
 		slog.Info("首次启动已创建管理员", "username", username)
-	}
-	return nil
-}
-
-func resetBootstrapAdmin(users *storage.AdminStore, cfg *config.Config) error {
-	username := strings.TrimSpace(cfg.Bootstrap.AdminUsername)
-	if username == "" {
-		username = "admin@fireneb.com"
-	}
-	password := cfg.Bootstrap.AdminPassword
-	if password == "" {
-		return errors.New("bootstrap.admin_password 为空，无法重置；请先设置一个 ≥8 位的密码")
-	}
-	if _, err := users.ResetAll(username, password, "管理员"); err != nil {
-		return err
-	}
-	if password == "password" {
-		slog.Warn("管理员已重置为默认密码，请登录后立即修改", "username", username)
-	} else {
-		slog.Info("管理员已重置", "username", username)
 	}
 	return nil
 }

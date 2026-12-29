@@ -86,13 +86,11 @@ const marked = new Marked(
 const page = computed(() => route.meta.page || 'README.md')
 const pageTitle = computed(() => {
   if (page.value === 'API.md') return 'API 文档'
-  if (page.value === 'DEPLOY.md') return '部署文档'
   return '燧岚运维台 文档'
 })
 const pageDesc = computed(() => {
   if (page.value === 'API.md') return '开放 API 与管理 API 的字段、错误码与接入示例。'
-  if (page.value === 'DEPLOY.md') return 'systemd、反向代理、COS 权限与 CORS 配置。'
-  return '备份与探活平台的接入、部署与运维说明。'
+  return '备份、探活与服务器监控的接入与使用说明。'
 })
 
 function rewriteLinks(root) {
@@ -112,10 +110,6 @@ function rewriteLinks(root) {
     }
     if (href.endsWith('API.md')) {
       a.href = '/docs/api'
-      return
-    }
-    if (href.endsWith('DEPLOY.md')) {
-      a.href = '/docs/deploy'
       return
     }
     if (href.startsWith('/')) return

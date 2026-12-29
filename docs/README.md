@@ -1,13 +1,12 @@
 # SigXorOps 燧岚运维台 文档
 
-SigXorOps 燧岚运维台（二进制名 databak）是一个用 Go 编写的自托管一体化运维平台：**数据备份 · 服务器监控 · 软件授权验证**。SQLite 只保存元数据，备份文件写入腾讯云 COS（本地目录用于开发调试），内置 Vue 管理后台与开放 API。
+SigXorOps 燧岚运维台（Wails 桌面版）是一个用 Go 编写的桌面一体化运维平台：**数据备份 · 服务器监控 · 软件授权验证**。SQLite 只保存元数据，备份文件写入腾讯云 COS（本地目录用于开发调试），内置 Vue 管理后台与开放 API。
 
 ## 快速导航
 
 | 文档 | 内容 |
 |---|---|
 | [API 文档](/docs/api) | 开放 API、管理 API、鉴权、错误码、直传流程 |
-| [部署文档](/docs/deploy) | systemd、Nginx、COS 权限、CORS、备份自身数据 |
 | [OpenAPI 3](/docs/openapi) | 可直接导入 Postman / Apifox 的接口定义 |
 
 ## 平台能力
@@ -39,7 +38,7 @@ SigXorOps 燧岚运维台（二进制名 databak）是一个用 Go 编写的自�
 
 # 2. 写配置（参见仓库 agent.example.yaml）
 cat > agent.yaml <<'EOF'
-server_url: https://mon.example.com
+server_url: http://127.0.0.1:18095
 agent_key: agk_替换为你的key
 interval_sec: 30
 process_interval_sec: 60
@@ -60,19 +59,19 @@ agent 首次运行会在配置同目录生成 `agent.id` 机器指纹，跨重�
 
 ### Agent 自更新
 
-在服务端分发新版本（文件名必须符合 `fireneb-ops-agent-<版本>-<os>-<arch>[.exe]`，旧 `smon-agent-` 前缀仍兼容：
+在桌面版分发新版本（文件名必须符合 `fireneb-ops-agent-<版本>-<os>-<arch>[.exe]`，旧 `smon-agent-` 前缀仍兼容：
 
 ```bash
-# 上传新版本（管理员 JWT）
-curl -X POST https://mon.example.com/api/updates \
+# 上传新版本（管理员 JWT，BASE_URL 为桌面版本地 HTTP 服务地址）
+curl -X POST "$BASE_URL/api/updates" \
   -H "Authorization: Bearer $TOKEN" \
   -F "file=@dist/fireneb-ops-agent-1.1.0-windows-amd64.exe"
 
 # 查看已分发版本 / 删除
-curl https://mon.example.com/api/updates -H "Authorization: Bearer $TOKEN"
+curl "$BASE_URL/api/updates" -H "Authorization: Bearer $TOKEN"
 ```
 
-在各台服务器上执行自更新（用 agent key 向服务端检查并下载新版本，替换自身二进制）：
+在各台服务器上执行自更新（用 agent key 向平台检查并下载新版本，替换自身二进制）：
 
 ```bash
 ./fireneb-ops-agent -c agent.yaml -update
@@ -87,14 +86,14 @@ Windows 下替换采用「改名旧 exe → 写入新 exe」方式，残留的 `
 
 ```bash
 # 验证授权
-curl -X POST https://mon.example.com/api/v1/licenses/verify \
+curl -X POST "$BASE_URL/api/v1/licenses/verify" \
   -H 'Content-Type: application/json' \
   -d '{"machine_code":"客户端机器码"}'
 # 200 授权有效 {"status":"success","valid_until":"2027-10-30","days_remaining":365}
 # 403 已禁用/已过期 · 404 未找到
 
 # 激活（机器码 + 授权码配对校验）
-curl -X POST https://mon.example.com/api/v1/licenses/activate \
+curl -X POST "$BASE_URL/api/v1/licenses/activate" \
   -H 'Content-Type: application/json' \
   -d '{"machine_code":"...","license_key":"..."}'
 ```
@@ -130,30 +129,29 @@ curl -X POST "$DATABAK_URL/api/v1/heartbeat" \
   -d '{"instance":"web-1","status":"ok","version":"1.2.3"}'
 ```
 
-## 本地运行
+## 运行桌面版
 
 ```bash
-cp config.yaml.example config.yaml
-make run
+make pc       # 开发模式：wails dev，Go 热重载 + DevTools
+make desktop  # 正式构建，产物：desktop/build/bin/fireneb-ops.exe
 ```
 
-打开 <http://localhost:8095>。默认管理员为 `admin@fireneb.com` / `password`，首次登录后请立即修改。
+首次启动后使用默认管理员 `admin@fireneb.com` / `password` 登录，登录后请立即修改密码。数据目录默认在系统用户配置目录下的 `FirenebOps/data`（Windows 为 `%APPDATA%\FirenebOps\data`），可用 `-data-dir` 或 `DATABAK_DATA_DIR` 覆盖。
 
-前端开发：
+前端与 agent 构建：
 
 ```bash
-make web              # Vite 开发服务器，默认代理到 127.0.0.1:8095
-make build-web        # 构建 web/dist，随后 make build 会把新前端嵌入二进制
-make agent            # 构建 bin/agent（本机平台）
+make build-web        # 构建 web/dist，随后 make desktop / make pc 会把新前端嵌入桌面程序
+make agent            # 构建 bin/fireneb-ops-agent（本机平台）
 make agent-dist       # 交叉编译 agent（windows/linux/darwin）
 ```
 
 ## 目录
 
 ```text
-cmd/databak/            服务端启动装配
 cmd/agent/              监控 agent 客户端
-internal/agentproto/    agent 与服务端共用的上报协议
+desktop/                Wails 桌面版入口
+internal/agentproto/    agent 与平台共用的上报协议
 internal/agent/         agent 掉线判定 + 采集器（collector）
 internal/metricalert/   指标告警状态机
 internal/config/        启动引导配置
@@ -164,7 +162,7 @@ internal/retention/     备份保留、结果清理、逾期检测
 internal/notify/        webhook 通知
 internal/webapi/        管理 API、开放 API、文档与内嵌资源
 web/                    Vue 3 + Vite + Element Plus 管理后台
-docs/                   API、部署、OpenAPI 与本文档
+docs/                   API、OpenAPI 与本文档
 examples/               各数据库的备份接入脚本
 ```
 

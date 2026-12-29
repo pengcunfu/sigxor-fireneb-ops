@@ -349,10 +349,6 @@
             <span class="doc-title">API 文档</span>
             <span class="doc-desc">开放 API 与管理 API 的字段、错误码与示例</span>
           </a>
-          <a href="/docs/deploy" target="_blank" rel="noreferrer" class="doc-card">
-            <span class="doc-title">部署文档</span>
-            <span class="doc-desc">systemd、Nginx、COS 权限与 CORS 配置</span>
-          </a>
           <a href="/api/openapi.yaml" target="_blank" rel="noreferrer" class="doc-card">
             <span class="doc-title">OpenAPI 3</span>
             <span class="doc-desc">运行时可直接访问的 openapi.yaml</span>

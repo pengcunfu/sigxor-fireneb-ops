@@ -14,7 +14,7 @@ func TestOpenAPIDocumentParses(t *testing.T) {
 	if doc["openapi"] != "3.0.3" {
 		t.Fatalf("openapi version = %v", doc["openapi"])
 	}
-	for _, name := range []string{"README.md", "API.md", "DEPLOY.md"} {
+	for _, name := range []string{"README.md", "API.md"} {
 		data, err := FS.ReadFile(name)
 		if err != nil {
 			t.Fatalf("missing embedded doc %s: %v", name, err)

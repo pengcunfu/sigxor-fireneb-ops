@@ -13,7 +13,6 @@
         <nav class="docs-tabs">
           <router-link to="/docs" exact-active-class="active">文档首页</router-link>
           <router-link to="/docs/api" active-class="active">API</router-link>
-          <router-link to="/docs/deploy" active-class="active">部署</router-link>
           <router-link to="/docs/openapi" active-class="active">OpenAPI</router-link>
         </nav>
 

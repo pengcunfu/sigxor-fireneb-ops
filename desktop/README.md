@@ -1,9 +1,9 @@
 # SigXorOps 燧岚运维台 桌面版（Wails）
 
-这个目录是 Wails v2 的桌面入口。它**不是**一个独立的 SPA：`app.Start` 在进程内启动与
-命令行版完全相同的 HTTP 服务（只监听 `127.0.0.1` 的随机端口），Wails 的 WebView 首次
-请求时被重定向到该地址。这样浏览器能力（SPA 路由、Cookie 会话、下载、WebSocket SSH
-终端）全部保持原样，桌面版和服务器版共用同一套后端与前端。
+这个目录是 Wails v2 的桌面入口，也是程序唯一的交付形态。它**不是**一个独立的 SPA：
+`app.Start` 在进程内启动本地 HTTP 服务（只监听 `127.0.0.1` 的随机端口），Wails 的 WebView
+首次请求时被重定向到该地址。这样浏览器能力（SPA 路由、Cookie 会话、下载、WebSocket SSH
+终端）全部保持原样。
 
 ```
 Wails WebView ──加载──▶ http://127.0.0.1:<随机端口>  (app.Start 的 HTTP 服务)

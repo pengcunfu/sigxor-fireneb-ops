@@ -16,8 +16,7 @@
 /data/
 # local test data (smoke tests, screenshots)
 /.smoke/
-# local config (commit config.yaml.example instead)
-/config.yaml
+# local runtime data
 *.log
 # editors / OS
 .idea/

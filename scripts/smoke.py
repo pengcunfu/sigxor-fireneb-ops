@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""End-to-end smoke test for a running databak server.
+"""End-to-end smoke test for a running SigXorOps local HTTP service.
 
 Usage:
     python -I scripts/smoke.py
 
 Environment:
-    DATABAK_BASE_URL   default http://127.0.0.1:18090
+    DATABAK_BASE_URL   default http://127.0.0.1:18090 (desktop listen_port)
     DATABAK_USER       default admin@fireneb.com
     DATABAK_PASSWORD   default smoke-pass-123
 

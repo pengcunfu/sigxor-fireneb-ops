@@ -37,7 +37,7 @@
       </el-form>
 
       <div class="login-foot">
-        <router-link to="/docs">查看接入与部署文档 →</router-link>
+        <router-link to="/docs">查看接入文档 →</router-link>
       </div>
     </div>
 

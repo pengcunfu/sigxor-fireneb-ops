@@ -272,12 +272,12 @@ func (s *Server) openapiDoc(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(docs.OpenAPI)
 }
 
-// docFile serves the embedded markdown docs to the web UI. Only the three
+// docFile serves the embedded markdown docs to the web UI. Only the two
 // known files are exposed; the allowlist also rules out path traversal.
 func (s *Server) docFile(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 	switch name {
-	case "README.md", "API.md", "DEPLOY.md":
+	case "README.md", "API.md":
 	default:
 		writeError(w, http.StatusNotFound, "文档不存在")
 		return
