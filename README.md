@@ -55,11 +55,19 @@ Windows 需 WebView2 Runtime（Win11 自带）。
 ```bash
 make pc       # 开发模式：wails dev，Go 热重载 + DevTools
 make desktop  # 正式构建
-# 产物：desktop/build/bin/fireneb-ops.exe
+# 产物：build/bin/fireneb-ops.exe
 ```
 
 `make pc` 使用 `localhost:34117` 作为 Wails 开发服务器端口，避免与本机其他 Wails 项目冲突。
 修改前端后先执行 `make build-web`，再刷新桌面窗口。
+
+项目采用标准 Wails v2 结构：根目录的 `main.go`、`wails.json`、`build/` 与 `frontend/` 分别对应
+Wails 入口、项目配置、构建资源和前端工程；`frontend/dist` 由 Vite 生成并由 `frontend/embed.go`
+嵌入二进制。`main.go` 带 `//go:build desktop || dev` 标签，普通 `go build ./...` 与
+`go test ./...` 不会编译 Wails 依赖，`wails build` 会自动加上 `desktop` 标签。
+
+窗口尺寸在 `main.go` 的 `options.App` 中：默认 1280×760，最小 1024×640，最大 1600×900（DIP），
+不要恢复全屏启动。
 
 桌面版的工作方式：
 
@@ -79,6 +87,8 @@ make desktop  # 正式构建
   （linux/amd64、linux/arm64 已编入桌面程序）；agent 会据此推导
   `ws://127.0.0.1:18095/api/v1/agent/ws` 并建立长连接。
 - 目标服务器需允许 SSH TCP 转发（OpenSSH 默认开启），且 `127.0.0.1:18095` 未被占用。
+  隧道由 `internal/tunnel` 维护，远端固定监听 `127.0.0.1:18095`，这是 agent 配置的一部分，
+  不要随意修改。
 - 桌面版关闭后隧道断开，agent 会继续重试；下次启动桌面版后自动恢复上报。
 - 开放 API（备份上传 / 心跳）只监听本机回环地址，桌面版位于 NAT 后时外部应用无法直接调用；
   如确有需要，可自行通过 SSH 反向隧道或内网穿透把本地端口暴露给接入脚本。
@@ -89,11 +99,11 @@ make desktop  # 正式构建
 
 ### 前端开发
 
-管理后台源码在 `web/src`。`web/dist` 是 git 忽略的构建产物，首次编译前先执行 `make build-web`（需要 Node），之后普通 `go build` 不需要 Node。
+管理后台源码在 `frontend/src`。`frontend/dist` 是 git 忽略的构建产物，首次编译前先执行 `make build-web`（需要 Node），之后普通 `go build` 不需要 Node。
 修改前端后重新构建：
 
 ```bash
-make build-web  # npm ci + vite build，更新 web/dist
+make build-web  # npm ci + vite build，更新 frontend/dist
 make pc         # 重启桌面开发模式
 ```
 
@@ -238,7 +248,12 @@ DATABAK_BASE_URL=http://127.0.0.1:<listen_port> DATABAK_PASSWORD=smoke-pass-123 
 ## 目录
 
 ```
-desktop/                Wails 桌面版入口
+main.go                 Wails 桌面版入口
+wails.json              Wails 项目配置
+build/                  Wails 构建资源（appicon.png、windows/ 模板）与产物 build/bin/
+frontend/               Vue 3 + Vite + Element Plus 管理后台源码
+frontend/dist/          Vite 构建产物（git 忽略，由 make build-web 生成，供 go:embed 使用）
+frontend/embed.go       内嵌前端构建产物
 cmd/agent/              监控 agent 客户端
 internal/config/        启动引导配置（监听、数据目录等）
 internal/storage/       GORM 模型与各类 Store
@@ -248,9 +263,6 @@ internal/probe/         HTTP/TCP 探测、调度、心跳扫描
 internal/retention/     备份保留、结果清理、逾期检测
 internal/notify/        webhook 通知
 internal/webapi/        管理 API、开放 API、文档接口与内嵌资源
-web/src/                Vue 3 管理后台源码
-web/dist/               Vite 构建产物（git 忽略，由 make build-web 生成，供 go:embed 使用）
-web/package.json       前端依赖与脚本
 docs/                   API、Web 文档首页与 OpenAPI
 examples/               各语言/数据库的备份接入脚本
 scripts/                API 与 UI 冒烟测试

@@ -41,8 +41,8 @@ AGENT_PLATFORMS := windows/amd64 linux/amd64 linux/arm64 darwin/arm64
 # `make desktop-agents`; the directory keeps a .gitkeep so a fresh clone
 # still compiles before the first desktop build.
 AGENT_EMBED_DIR := internal/agentdist/bin
-DESKTOP_BIN     := desktop/build/bin/fireneb-ops$(GOEXE)
-WEB_INDEX       := web/dist/index.html
+DESKTOP_BIN     := build/bin/fireneb-ops$(GOEXE)
+WEB_INDEX       := frontend/dist/index.html
 
 # ============================================================
 .DEFAULT_GOAL := help
@@ -56,36 +56,36 @@ help:
 	@echo "  make desktop        Build the Wails desktop app into $(DESKTOP_BIN)"
 	@echo "  make agent          Build bin/fireneb-ops-agent$(GOEXE) (local platform)"
 	@echo "  make agent-dist     Cross-compile $(words $(AGENT_PLATFORMS)) agent targets into dist/"
-	@echo "  make build-web      Build the Vue admin UI into web/dist"
-	@echo "  make clean          Remove bin/, dist/ and desktop build output"
+	@echo "  make build-web      Build the Vue admin UI into frontend/dist"
+	@echo "  make clean          Remove bin/, dist/ and build/bin"
 	@echo ""
 	@echo "  Tests: type 'go test ./...' directly."
 	@echo "  UI changes: run make build-web before make desktop/pc."
 
-# Build the embedded UI. web/dist is a git-ignored artifact, so run this
-# once after cloning and again after editing web/src before `make desktop`.
+# Build the embedded UI. frontend/dist is a git-ignored artifact, so run this
+# once after cloning and again after editing frontend/src before `make desktop`.
 build-web:
-	@cd web && npm ci --silent
-	@cd web && npm run build
-	@echo "[ok] web/dist"
+	@cd frontend && npm ci --silent
+	@cd frontend && npm run build
+	@echo "[ok] frontend/dist"
 
 # Desktop development: 'wails dev' with Go hot reload and devtools.
 # The embedded UI and agent builds are prerequisites so a fresh clone works.
-# After editing web/src, run 'make build-web' and reload the window.
+# After editing frontend/src, run 'make build-web' and reload the window.
 pc: $(WEB_INDEX) desktop-agents
-	@cd desktop && wails dev -m -skipbindings -s -skipembedcreate -devserver localhost:34117
+	@wails dev -m -skipbindings -s -skipembedcreate -devserver localhost:34117
 
-# web/dist is git-ignored. Build it on demand instead of making every
+# frontend/dist is git-ignored. Build it on demand instead of making every
 # desktop target reinstall node_modules.
 $(WEB_INDEX):
 	@$(MAKE) build-web
 
 # Build the Wails desktop app. Steps:
-#   1. compile the Vue admin UI into web/dist (embedded by web/embed.go)
+#   1. compile the Vue admin UI into frontend/dist (embedded by frontend/embed.go)
 #   2. cross-compile the agent for the server platforms and embed it
 #   3. run wails build (needs the wails CLI and WebView2 on the build host)
 desktop: build-web desktop-agents
-	@cd desktop && wails build -m -skipbindings -s -skipembedcreate -clean \
+	@wails build -m -skipbindings -s -skipembedcreate -clean \
 		-ldflags "-X main.version=$(VERSION)"
 	@echo "[ok] $(DESKTOP_BIN)"
 
@@ -116,6 +116,6 @@ agent-dist:
 	done
 
 clean:
-	@rm -rf bin dist desktop/build/bin
+	@rm -rf bin dist build/bin
 	@rm -f $(AGENT_EMBED_DIR)/fireneb-ops-agent-*
 	@echo "[ok] cleaned build output"

@@ -133,7 +133,7 @@ curl -X POST "$DATABAK_URL/api/v1/heartbeat" \
 
 ```bash
 make pc       # 开发模式：wails dev，Go 热重载 + DevTools
-make desktop  # 正式构建，产物：desktop/build/bin/fireneb-ops.exe
+make desktop  # 正式构建，产物：build/bin/fireneb-ops.exe
 ```
 
 桌面版启动后自动进入控制台，不需要登录界面。数据目录默认在系统用户配置目录下的 `FirenebOps/data`（Windows 为 `%APPDATA%\FirenebOps\data`），可用 `-data-dir` 或 `DATABAK_DATA_DIR` 覆盖。
@@ -141,7 +141,7 @@ make desktop  # 正式构建，产物：desktop/build/bin/fireneb-ops.exe
 前端与 agent 构建：
 
 ```bash
-make build-web        # 构建 web/dist，随后 make desktop / make pc 会把新前端嵌入桌面程序
+make build-web        # 构建 frontend/dist，随后 make desktop / make pc 会把新前端嵌入桌面程序
 make agent            # 构建 bin/fireneb-ops-agent（本机平台）
 make agent-dist       # 交叉编译 agent（windows/linux/darwin）
 ```
@@ -149,8 +149,11 @@ make agent-dist       # 交叉编译 agent（windows/linux/darwin）
 ## 目录
 
 ```text
+main.go                 Wails 桌面版入口
+wails.json              Wails 项目配置
+build/                  Wails 构建资源与产物 build/bin/
+frontend/               Vue 3 + Vite + Element Plus 管理后台
 cmd/agent/              监控 agent 客户端
-desktop/                Wails 桌面版入口
 internal/agentproto/    agent 与平台共用的上报协议
 internal/agent/         agent 掉线判定 + 采集器（collector）
 internal/metricalert/   指标告警状态机
@@ -161,7 +164,6 @@ internal/probe/         HTTP/TCP 探测、调度、心跳扫描
 internal/retention/     备份保留、结果清理、逾期检测
 internal/notify/        webhook 通知
 internal/webapi/        管理 API、开放 API、文档与内嵌资源
-web/                    Vue 3 + Vite + Element Plus 管理后台
 docs/                   API、OpenAPI 与本文档
 examples/               各数据库的备份接入脚本
 ```

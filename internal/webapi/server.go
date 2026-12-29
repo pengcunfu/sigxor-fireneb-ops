@@ -16,12 +16,12 @@ import (
 	"time"
 
 	"databak/docs"
+	"databak/frontend"
 	"databak/internal/blob"
 	"databak/internal/metricalert"
 	"databak/internal/probe"
 	"databak/internal/secret"
 	"databak/internal/storage"
-	"databak/web"
 )
 
 // BlobStore is the storage surface the API depends on. *blob.Manager
@@ -108,7 +108,7 @@ func New(cfg Config) *Server {
 		secrets:    secret.New(cfg.JWTSecret),
 		agentConns: make(map[uint]*agentWSClient),
 	}
-	sub, err := fs.Sub(web.FS, "dist")
+	sub, err := fs.Sub(frontend.FS, "dist")
 	if err != nil {
 		slog.Error("webapi: embedded static files", "err", err)
 		return s

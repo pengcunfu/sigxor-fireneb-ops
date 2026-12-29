@@ -1,17 +1,15 @@
 # build artifacts
 /bin/
 /dist/
-/web/dist/
+/frontend/dist/
 /agent
 /agent.yaml
-# desktop (Wails) output and generated agent binaries
-/desktop/build/bin/
-/desktop/build/windows/
-/desktop/build/darwin/
-/desktop/frontend/
+# Wails output and generated agent binaries
+/build/bin/
+/frontend/wailsjs/
 /internal/agentdist/bin/*
 !/internal/agentdist/bin/.gitkeep
-/desktop/*.syso
+/*.syso
 # runtime data (SQLite + backup blobs)
 /data/
 # local test data (smoke tests, screenshots)
@@ -30,5 +28,5 @@ __pycache__/
 *.pyc
 
 # frontend dependencies / cache
-/web/node_modules/
-/web/.vite/
+/frontend/node_modules/
+/frontend/.vite/

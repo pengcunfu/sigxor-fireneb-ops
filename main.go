@@ -1,6 +1,6 @@
 //go:build desktop || dev
 
-// Command desktop wraps the SigXorOps platform in a native Wails window.
+// Command fireneb-ops wraps the SigXorOps platform in a native Wails window.
 //
 // The platform still runs as a normal local HTTP server (bound to 127.0.0.1 on
 // an ephemeral port); the WebView is redirected to that origin so every
