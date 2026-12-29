@@ -1,4 +1,4 @@
-// Package app boots the Fireneb Ops platform independently of the transport
+// Package app boots the SigXorOps platform independently of the transport
 // that presents it. The command-line server and the Wails desktop app both
 // call Start, so storage, background workers and the HTTP API stay identical.
 package app
@@ -118,7 +118,7 @@ func Start(parent context.Context, cfg *config.Config, opts Options) (*Instance,
 	}
 
 	defaults := storagecfg.Defaults(cfg.DataDir)
-	defaults["site_name"] = "炎序星图一体化运维中心"
+	defaults["site_name"] = "燧岚运维台"
 	defaults["webhook_url"] = cfg.Notify.WebhookURL
 	defaults["notify_enabled"] = "true"
 	defaults["notify_min_severity"] = cfg.Notify.MinSeverity

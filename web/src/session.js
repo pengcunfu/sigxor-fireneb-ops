@@ -14,7 +14,7 @@ function readJSON(key) {
 export const session = reactive({
   token: localStorage.getItem(TOKEN_KEY) || '',
   user: readJSON(USER_KEY),
-  siteName: '炎序星图一体化运维中心',
+  siteName: '燧岚运维台',
   settings: null,
   bootError: '',
 })
@@ -34,5 +34,5 @@ export function clearSession() {
 }
 
 export function setSiteName(name) {
-  session.siteName = name || '炎序星图一体化运维中心'
+  session.siteName = name || '燧岚运维台'
 }

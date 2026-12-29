@@ -1,4 +1,4 @@
-# 炎序星图一体化运维中心（Fireneb Ops） API 文档
+# SigXorOps 燧岚运维台 API 文档
 
 版本：v1.0 · 对应 OpenAPI 文件：[`openapi.yaml`](openapi.yaml)（运行时也可访问 `/api/openapi.yaml`）
 
@@ -607,7 +607,7 @@ curl -sS -X POST "$DATABAK_URL/api/auth/login" \
 
 | Key | 默认值 | 说明 |
 |---|---|---|
-| `site_name` | `炎序星图一体化运维中心` | 后台标题 |
+| `site_name` | `燧岚运维台` | 后台标题 |
 | `webhook_url` | 空 | 通知地址，空表示关闭 |
 | `notify_enabled` | `true` | `true` / `false` |
 | `notify_min_severity` | `warning` | `info` / `warning` / `critical` |

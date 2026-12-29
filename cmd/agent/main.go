@@ -1,4 +1,4 @@
-// Command agent runs the monitoring agent for the 炎序星图一体化运维中心（Fireneb Ops） platform: it
+// Command agent runs the monitoring agent for the SigXorOps 燧岚运维台 platform: it
 // collects local system metrics and POSTs them to the server on a fixed
 // interval. Configure it with a YAML file (see agent.example.yaml):
 //

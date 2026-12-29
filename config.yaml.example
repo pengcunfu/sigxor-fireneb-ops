@@ -1,4 +1,4 @@
-# 炎序星图一体化运维中心（Fireneb Ops） 启动配置
+# SigXorOps 燧岚运维台 启动配置
 # 只放进程启动前必须知道的设置。对象存储、上传上限、保留策略、webhook、
 # 站点名称等全部在管理后台“设置”页维护（存 SQLite），修改后立即生效。
 # 复制为 config.yaml 后按需修改：cp config.yaml.example config.yaml

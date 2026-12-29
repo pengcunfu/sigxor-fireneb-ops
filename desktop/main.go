@@ -1,6 +1,6 @@
 //go:build desktop || dev
 
-// Command desktop wraps the Fireneb Ops platform in a native Wails window.
+// Command desktop wraps the SigXorOps platform in a native Wails window.
 //
 // The platform still runs as a normal local HTTP server (bound to 127.0.0.1 on
 // an ephemeral port); the WebView is redirected to that origin so every
@@ -76,7 +76,7 @@ func main() {
 	handler := bootstrapHandler(inst, startErr, dataDir)
 
 	err = wails.Run(&options.App{
-		Title:            "炎序星图一体化运维中心",
+		Title:            "燧岚运维台",
 		Width:            1280,
 		Height:           760,
 		MinWidth:         1024,
@@ -239,7 +239,7 @@ func splashPage(dest string) string {
 <head>
 <meta charset="utf-8">
 <meta http-equiv="refresh" content="0;url=` + escaped + `">
-<title>炎序星图一体化运维中心</title>
+<title>燧岚运维台</title>
 <style>
   html,body{height:100%;margin:0}
   body{display:grid;place-items:center;background:#f4f6fa;color:#0f172a;
@@ -259,7 +259,7 @@ func splashPage(dest string) string {
 <body>
   <div class="wrap">
     <div class="logo">db</div>
-    <div class="title">炎序星图一体化运维中心</div>
+    <div class="title">燧岚运维台</div>
     <div class="hint">正在启动本地服务…</div>
     <div class="bar"><i></i></div>
   </div>
@@ -278,7 +278,7 @@ func errorPage(err error, dataDir string) string {
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>启动失败 · 炎序星图一体化运维中心</title>
+<title>启动失败 · 燧岚运维台</title>
 <style>
   html,body{height:100%;margin:0}
   body{display:grid;place-items:center;background:#f4f6fa;color:#0f172a;

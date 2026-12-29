@@ -4,7 +4,7 @@
       <div class="brand" :class="{ compact: collapsed }">
         <div class="brand-logo">db</div>
         <div v-if="!collapsed" class="brand-text">
-          <strong>Fireneb Ops</strong>
+          <strong>SigXorOps</strong>
           <small>{{ store.siteName || DEFAULT_SITE_NAME }}</small>
         </div>
       </div>
@@ -62,7 +62,7 @@
         <span
           v-if="!collapsed && version"
           class="app-version"
-          :title="`Fireneb Ops v${version}`"
+          :title="`SigXorOps v${version}`"
         >v{{ version }}</span>
       </div>
     </el-aside>
@@ -116,7 +116,7 @@ import {
 import { logout, store } from '../store'
 import { api } from '../api'
 
-const DEFAULT_SITE_NAME = '炎序星图一体化运维中心'
+const DEFAULT_SITE_NAME = '燧岚运维台'
 
 const route = useRoute()
 const router = useRouter()

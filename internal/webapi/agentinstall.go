@@ -449,7 +449,7 @@ func truncateOutput(s string) string {
 
 func agentUnitContents() string {
 	return `[Unit]
-Description=Fireneb Ops Agent
+Description=SigXorOps Agent
 After=network-online.target
 Wants=network-online.target
 

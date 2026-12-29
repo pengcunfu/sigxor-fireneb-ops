@@ -14,7 +14,7 @@ import (
 
 // settingDefaults are seeded at startup and shown when a key is absent.
 var settingDefaults = map[string]string{
-	"site_name":                     "炎序星图一体化运维中心",
+	"site_name":                     "燧岚运维台",
 	"webhook_url":                   "",
 	"notify_enabled":                "true",
 	"notify_min_severity":           "warning",

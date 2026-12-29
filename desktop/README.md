@@ -1,4 +1,4 @@
-# Fireneb Ops 桌面版（Wails）
+# SigXorOps 燧岚运维台 桌面版（Wails）
 
 这个目录是 Wails v2 的桌面入口。它**不是**一个独立的 SPA：`app.Start` 在进程内启动与
 命令行版完全相同的 HTTP 服务（只监听 `127.0.0.1` 的随机端口），Wails 的 WebView 首次

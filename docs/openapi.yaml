@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: 炎序星图一体化运维中心（Fireneb Ops） 开放 API
+  title: SigXorOps 燧岚运维台 开放 API
   version: 1.0.0
   description: |
     备份与探活管理平台的接入 API。

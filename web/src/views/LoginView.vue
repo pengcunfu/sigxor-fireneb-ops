@@ -5,8 +5,8 @@
       <div class="login-brand">
         <div class="login-logo">db</div>
         <div>
-          <h1>{{ store.siteName || '炎序星图一体化运维中心' }}</h1>
-          <p>Fireneb Ops · 数据备份 · 服务器监控 · 授权验证</p>
+          <h1>{{ store.siteName || '燧岚运维台' }}</h1>
+          <p>SigXorOps · 数据备份 · 服务器监控 · 授权验证</p>
         </div>
       </div>
 
@@ -51,7 +51,7 @@
     </div>
 
     <div class="login-copyright">
-      © {{ year }} 炎序星图 · Fireneb Ops · 企业级一体化运维平台
+      © {{ year }} SigXorOps · 燧岚运维台 · 企业级一体化运维平台
     </div>
   </div>
 </template>

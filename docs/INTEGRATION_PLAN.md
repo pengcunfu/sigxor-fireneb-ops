@@ -1,4 +1,4 @@
-# 炎序星图一体化运维中心（Fireneb Ops）集成执行计划
+# SigXorOps 燧岚运维台集成执行计划
 
 > 状态：阶段 0–7 已完成（2026-10-30）。阶段 7 中「远程应急处置（进程/服务管理）」
 > 与「通知渠道扩展（SMTP/飞书等）」为未实现的剩余可选项，按需再启动。
@@ -7,7 +7,7 @@
 > 与 `D:\Fireneb\Projects\InternalProjects\_archived\monitor`（单机系统监控）的功能集成进本项目，
 > 项目定位从「自托管备份与探活平台」升级为：
 >
-> **炎序星图一体化运维中心（Fireneb Ops） — 数据备份 · 服务器状态监控 · 软件授权验证 一体化平台**
+> **SigXorOps 燧岚运维台 — 数据备份 · 服务器状态监控 · 软件授权验证 一体化平台**
 >
 > 注意：agent 与平台的传输已在后续版本改为 WebSocket 长连接（`GET /api/v1/agent/ws`）。
 > 本文下方的 `POST /api/v1/agent/report` 是初始设计记录，当前接口以 `docs/API.md` 为准。
@@ -24,7 +24,7 @@
 ┌──────────────────────────┐
 │  agent.exe（新增客户端）   │   HTTPS POST /api/v1/agent/report
 │  gopsutil 采集:           │ ────────────────────────────▶  ┌─────────────────────────────┐
-│  CPU/内存/负载/磁盘/IO/    │   X-Agent-Key 认证             │ 炎序星图（databak 二进制）  │
+│  CPU/内存/负载/磁盘/IO/    │   X-Agent-Key 认证             │ 燧岚运维台（databak 二进制）  │
 │  网卡/Top进程/系统服务     │ ◀────────────────────────────  │                             │
 └──────────────────────────┘   GET /api/v1/agent/config      │  · 备份（现有，不动）         │
                                （可选：下发采集间隔）          │  · 探针/心跳（现有，不动）     │
@@ -264,7 +264,7 @@ GET           /api/license-audits               # 审计日志
 ## 7. 阶段划分（按此顺序逐阶段执行）
 
 ### 阶段 0：定位与文档（半天）
-- [ ] README.md、docs/README.md 的项目定位改为「炎序星图一体化运维中心（Fireneb Ops）：数据备份 · 服务器监控 · 软件授权验证」
+- [ ] README.md、docs/README.md 的项目定位改为「SigXorOps 燧岚运维台：数据备份 · 服务器监控 · 软件授权验证」
 - [ ] `web/index.html` 标题、登录页副标题相应微调（「备份与探活管理平台」→「一体化运维平台」）
 - [ ] docs 目录新增本计划的可浏览版本（`server.go` 的 `docFile` 白名单加新文件名，可选）
 - [ ] `go get github.com/shirou/gopsutil/v4`（monitor 用 v3，直接上 v4，API 兼容）

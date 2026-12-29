@@ -6,14 +6,14 @@
   "frontend:install": "",
   "frontend:build": "",
   "author": {
-    "name": "Fireneb",
+    "name": "SigXorOps",
     "email": ""
   },
   "info": {
-    "companyName": "Fireneb",
-    "productName": "炎序星图一体化运维中心",
+    "companyName": "SigXorOps",
+    "productName": "燧岚运维台",
     "productVersion": "0.2.0",
-    "copyright": "Copyright © 2026 Fireneb",
-    "comments": "Fireneb Ops desktop"
+    "copyright": "Copyright © 2026 SigXorOps",
+    "comments": "SigXorOps desktop"
   }
 }

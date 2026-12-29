@@ -1,5 +1,5 @@
 # ============================================================
-#  Fireneb Ops (databak) - build entry
+#  SigXorOps (databak) - build entry
 #  Run `make` (or `make help`) to list targets.
 #
 #  KEEP THIS FILE PURE ASCII. GNU Make on Windows (4.4.1 mingw64)

@@ -1,4 +1,4 @@
-# 炎序星图一体化运维中心（Fireneb Ops） agent 的 systemd 单元
+# SigXorOps 燧岚运维台 agent 的 systemd 单元
 # 手动安装：
 #   sudo cp dist/fireneb-ops-agent-<版本>-linux-amd64 /usr/local/bin/fireneb-ops-agent
 #   sudo mkdir -p /etc/fireneb-ops-agent /var/lib/fireneb-ops-agent
@@ -7,7 +7,7 @@
 #   sudo cp deploy/agent.service /etc/systemd/system/fireneb-ops-agent.service
 #   sudo systemctl daemon-reload && sudo systemctl enable --now fireneb-ops-agent
 [Unit]
-Description=炎序星图一体化运维中心（Fireneb Ops） agent
+Description=SigXorOps 燧岚运维台 agent
 After=network-online.target
 Wants=network-online.target
 

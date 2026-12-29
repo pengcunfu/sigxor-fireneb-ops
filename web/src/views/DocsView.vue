@@ -87,7 +87,7 @@ const page = computed(() => route.meta.page || 'README.md')
 const pageTitle = computed(() => {
   if (page.value === 'API.md') return 'API 文档'
   if (page.value === 'DEPLOY.md') return '部署文档'
-  return '炎序星图一体化运维中心 文档'
+  return '燧岚运维台 文档'
 })
 const pageDesc = computed(() => {
   if (page.value === 'API.md') return '开放 API 与管理 API 的字段、错误码与接入示例。'
