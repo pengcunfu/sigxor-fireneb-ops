@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"time"
 
-	"databak/internal/blob"
-	"databak/internal/storagecfg"
+	"SigxorOperations/internal/blob"
+	"SigxorOperations/internal/storagecfg"
 )
 
 func (s *Server) storageInfo(w http.ResponseWriter, r *http.Request) {
@@ -85,7 +85,7 @@ func (s *Server) updateStorageConfig(w http.ResponseWriter, r *http.Request) {
 // testStorage writes and removes a tiny object, verifying credentials, bucket
 // policy and network reachability without leaving junk behind.
 func (s *Server) testStorage(w http.ResponseWriter, r *http.Request) {
-	payload := []byte("databak storage test " + time.Now().UTC().Format(time.RFC3339))
+	payload := []byte("sigxoroperations storage test " + time.Now().UTC().Format(time.RFC3339))
 	info, err := s.cfg.Blobs.Save(r.Context(), bytes.NewReader(payload), 0, 4096)
 	if err != nil {
 		writeError(w, http.StatusBadGateway, "写入存储失败: "+err.Error())

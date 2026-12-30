@@ -5,8 +5,8 @@
         <router-link to="/docs" class="docs-brand">
           <div class="docs-logo">db</div>
           <div>
-            <strong>燧岚运维台</strong>
-            <small>SigXorOps 文档</small>
+            <strong>燧岚运维</strong>
+            <small>SigxorOperations 文档</small>
           </div>
         </router-link>
 
@@ -28,7 +28,7 @@
     </main>
 
     <footer class="docs-footer">
-      SigXorOps 燧岚运维台 · 自托管备份与探活平台 · 文档随二进制一起发布
+      SigxorOperations 燧岚运维 · 自托管备份与探活平台 · 文档随二进制一起发布
     </footer>
   </div>
 </template>

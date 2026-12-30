@@ -1,4 +1,4 @@
-// Package app boots the SigXorOps platform inside the Wails desktop process.
+// Package app boots the SigxorOperations platform inside the Wails desktop process.
 // The desktop entry point calls Start, so storage, background workers and the
 // HTTP API stay identical to the embedded web UI.
 package app
@@ -20,19 +20,19 @@ import (
 	"sync"
 	"time"
 
-	"databak/internal/agent"
-	"databak/internal/agentdist"
-	"databak/internal/blob"
-	"databak/internal/config"
-	"databak/internal/metricalert"
-	"databak/internal/notify"
-	"databak/internal/probe"
-	"databak/internal/retention"
-	"databak/internal/secret"
-	"databak/internal/storage"
-	"databak/internal/storagecfg"
-	"databak/internal/tunnel"
-	"databak/internal/webapi"
+	"SigxorOperations/internal/agent"
+	"SigxorOperations/internal/agentdist"
+	"SigxorOperations/internal/blob"
+	"SigxorOperations/internal/config"
+	"SigxorOperations/internal/metricalert"
+	"SigxorOperations/internal/notify"
+	"SigxorOperations/internal/probe"
+	"SigxorOperations/internal/retention"
+	"SigxorOperations/internal/secret"
+	"SigxorOperations/internal/storage"
+	"SigxorOperations/internal/storagecfg"
+	"SigxorOperations/internal/tunnel"
+	"SigxorOperations/internal/webapi"
 )
 
 // Options tunes a running instance.
@@ -120,7 +120,7 @@ func Start(parent context.Context, cfg *config.Config, opts Options) (*Instance,
 	}
 
 	defaults := storagecfg.Defaults(cfg.DataDir)
-	defaults["site_name"] = "燧岚运维台"
+	defaults["site_name"] = "燧岚运维"
 	defaults["webhook_url"] = cfg.Notify.WebhookURL
 	defaults["notify_enabled"] = "true"
 	defaults["notify_min_severity"] = cfg.Notify.MinSeverity
@@ -288,7 +288,7 @@ func Start(parent context.Context, cfg *config.Config, opts Options) (*Instance,
 	errCh := make(chan error, 1)
 	inst.serveErr = errCh
 	go func() {
-		logger.Info("databak listening", "addr", listener.Addr().String(),
+		logger.Info("sigxoroperations listening", "addr", listener.Addr().String(),
 			"url", inst.URL, "version", opts.Version, "data", cfg.DataDir, "desktop", opts.Desktop)
 		errCh <- srv.Serve(listener)
 	}()

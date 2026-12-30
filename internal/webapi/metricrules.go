@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"strings"
 
-	"databak/internal/agentproto"
-	"databak/internal/storage"
+	"SigxorOperations/internal/agentproto"
+	"SigxorOperations/internal/storage"
 )
 
 func metricRuleJSON(r *storage.MetricRule) map[string]any {

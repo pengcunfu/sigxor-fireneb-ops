@@ -6,19 +6,19 @@ import (
 
 	"github.com/shirou/gopsutil/v4/process"
 
-	"databak/internal/agentproto"
+	"SigxorOperations/internal/agentproto"
 )
 
 // procStat is one process sample.
 type procStat struct {
-	pid  int32
-	name string
-	user string
-	cpu  float64
-	mem  float64
-	rss  uint64
+	pid   int32
+	name  string
+	user  string
+	cpu   float64
+	mem   float64
+	rss   uint64
 	state string
-	cmd  string
+	cmd   string
 }
 
 // sampleTopProcesses collects all processes with a small worker pool and

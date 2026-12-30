@@ -10,8 +10,8 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	"databak/internal/agentproto"
-	"databak/internal/storage"
+	"SigxorOperations/internal/agentproto"
+	"SigxorOperations/internal/storage"
 )
 
 const (

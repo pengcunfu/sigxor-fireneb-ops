@@ -1,13 +1,13 @@
-# SigXorOps 燧岚运维台 agent 的 systemd 单元
+# SigxorOperations 燧岚运维 agent 的 systemd 单元
 # 手动安装：
-#   sudo cp dist/fireneb-ops-agent-<版本>-linux-amd64 /usr/local/bin/fireneb-ops-agent
-#   sudo mkdir -p /etc/fireneb-ops-agent /var/lib/fireneb-ops-agent
-#   sudo cp agent.yaml /etc/fireneb-ops-agent/agent.yaml
-#   sudo chmod 0644 /etc/fireneb-ops-agent/agent.yaml
-#   sudo cp deploy/agent.service /etc/systemd/system/fireneb-ops-agent.service
-#   sudo systemctl daemon-reload && sudo systemctl enable --now fireneb-ops-agent
+#   sudo cp dist/sigxor-ops-agent-<版本>-linux-amd64 /usr/local/bin/sigxor-ops-agent
+#   sudo mkdir -p /etc/sigxor-ops-agent /var/lib/sigxor-ops-agent
+#   sudo cp agent.yaml /etc/sigxor-ops-agent/agent.yaml
+#   sudo chmod 0644 /etc/sigxor-ops-agent/agent.yaml
+#   sudo cp deploy/agent.service /etc/systemd/system/sigxor-ops-agent.service
+#   sudo systemctl daemon-reload && sudo systemctl enable --now sigxor-ops-agent
 [Unit]
-Description=SigXorOps 燧岚运维台 agent
+Description=SigxorOperations 燧岚运维 agent
 After=network-online.target
 Wants=network-online.target
 
@@ -15,11 +15,11 @@ Wants=network-online.target
 Type=simple
 # 普通用户即可运行：指标采集与服务状态读取不需要管理员权限
 User=nobody
-ExecStart=/usr/local/bin/fireneb-ops-agent -c /etc/fireneb-ops-agent/agent.yaml
+ExecStart=/usr/local/bin/sigxor-ops-agent -c /etc/sigxor-ops-agent/agent.yaml
 Restart=on-failure
 RestartSec=10
-# agent.id 写入 /var/lib/fireneb-ops-agent，由 systemd 创建并授权
-StateDirectory=fireneb-ops-agent
+# agent.id 写入 /var/lib/sigxor-ops-agent，由 systemd 创建并授权
+StateDirectory=sigxor-ops-agent
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true

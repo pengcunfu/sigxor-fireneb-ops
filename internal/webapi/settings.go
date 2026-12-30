@@ -9,12 +9,12 @@ import (
 	"strings"
 	"time"
 
-	"databak/internal/storage"
+	"SigxorOperations/internal/storage"
 )
 
 // settingDefaults are seeded at startup and shown when a key is absent.
 var settingDefaults = map[string]string{
-	"site_name":                     "燧岚运维台",
+	"site_name":                     "燧岚运维",
 	"webhook_url":                   "",
 	"notify_enabled":                "true",
 	"notify_min_severity":           "warning",
@@ -159,12 +159,12 @@ func (s *Server) testWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	body, _ := json.Marshal(map[string]any{
-		"source": "databak",
+		"source": "sigxoroperations",
 		"test":   true,
 		"event": map[string]any{
 			"kind":      "test",
 			"severity":  "info",
-			"title":     "databak 测试通知",
+			"title":     "sigxoroperations 测试通知",
 			"message":   "如果你看到这条消息，说明 webhook 配置正确",
 			"createdAt": time.Now().UTC().Format(time.RFC3339),
 		},

@@ -1,5 +1,5 @@
 # ============================================================
-#  SigXorOps (databak) - build entry
+#  SigxorOperations - build entry
 #  Run `make` (or `make help`) to list targets.
 #
 #  KEEP THIS FILE PURE ASCII. GNU Make on Windows (4.4.1 mingw64)
@@ -41,29 +41,40 @@ AGENT_PLATFORMS := windows/amd64 linux/amd64 linux/arm64 darwin/arm64
 # `make desktop-agents`; the directory keeps a .gitkeep so a fresh clone
 # still compiles before the first desktop build.
 AGENT_EMBED_DIR := internal/agentdist/bin
-DESKTOP_BIN     := build/bin/fireneb-ops$(GOEXE)
+DESKTOP_BIN     := build/bin/SigxorOperations$(GOEXE)
 WEB_INDEX       := frontend/dist/index.html
+APP_ID          := SigxorOperations
+
+PS ?= $(if $(wildcard C:/Program$(sp)Files/PowerShell/7/pwsh.exe),pwsh,powershell)
+ARGS      ?=
+INSTALLER_ARGS ?=
 
 # ============================================================
 .DEFAULT_GOAL := help
 
-.PHONY: help agent agent-dist clean build-web pc desktop desktop-agents
+.PHONY: help agent agent-dist clean build-web run build publish package \
+        desktop-agents test verify release
 
 help:
-	@echo "SigXorOps - available commands"
+	@echo "SigxorOperations - available commands"
+	@echo "  current version: $(VERSION)"
 	@echo ""
-	@echo "  make pc             Run the desktop app with 'wails dev' (hot reload)"
-	@echo "  make desktop        Build the Wails desktop app into $(DESKTOP_BIN)"
-	@echo "  make agent          Build bin/fireneb-ops-agent$(GOEXE) (local platform)"
+	@echo "  make run            Run the desktop app with 'wails dev' (hot reload)"
+	@echo "  make build          Build the Wails desktop app into $(DESKTOP_BIN)"
+	@echo "  make publish        Portable zip -> publish/release/$(APP_ID)-<ver>-win-x64.zip"
+	@echo "  make package        NSIS setup -> dist/installer/ (runs build, needs makensis)"
+	@echo "  make agent          Build bin/sigxor-ops-agent$(GOEXE) (local platform)"
 	@echo "  make agent-dist     Cross-compile $(words $(AGENT_PLATFORMS)) agent targets into dist/"
 	@echo "  make build-web      Build the Vue admin UI into frontend/dist"
-	@echo "  make clean          Remove bin/, dist/ and build/bin"
+	@echo "  make test           Run Go unit tests"
+	@echo "  make verify         Check VERSION / wails.json / CHANGELOG agree"
+	@echo "  make release        verify, then tag v<version> and push"
+	@echo "  make clean          Remove bin/, dist/, build/bin and publish/release"
 	@echo ""
-	@echo "  Tests: type 'go test ./...' directly."
-	@echo "  UI changes: run make build-web before make desktop/pc."
+	@echo "  UI changes: run make build-web before make build/run."
 
 # Build the embedded UI. frontend/dist is a git-ignored artifact, so run this
-# once after cloning and again after editing frontend/src before `make desktop`.
+# once after cloning and again after editing frontend/src before `make build`.
 build-web:
 	@cd frontend && npm ci --silent
 	@cd frontend && npm run build
@@ -72,7 +83,7 @@ build-web:
 # Desktop development: 'wails dev' with Go hot reload and devtools.
 # The embedded UI and agent builds are prerequisites so a fresh clone works.
 # After editing frontend/src, run 'make build-web' and reload the window.
-pc: $(WEB_INDEX) desktop-agents
+run: $(WEB_INDEX) desktop-agents
 	@wails dev -m -skipbindings -s -skipembedcreate -devserver localhost:34117
 
 # frontend/dist is git-ignored. Build it on demand instead of making every
@@ -84,25 +95,26 @@ $(WEB_INDEX):
 #   1. compile the Vue admin UI into frontend/dist (embedded by frontend/embed.go)
 #   2. cross-compile the agent for the server platforms and embed it
 #   3. run wails build (needs the wails CLI and WebView2 on the build host)
-desktop: build-web desktop-agents
+build: build-web desktop-agents
 	@wails build -m -skipbindings -s -skipembedcreate -clean \
 		-ldflags "-X main.version=$(VERSION)"
 	@echo "[ok] $(DESKTOP_BIN)"
 
 desktop-agents:
 	@mkdir -p $(AGENT_EMBED_DIR)
+	@rm -f $(AGENT_EMBED_DIR)/sigxor-ops-agent-*
 	@rm -f $(AGENT_EMBED_DIR)/fireneb-ops-agent-*
 	@ver=$(VERSION); ver=$${ver#v}; \
 	for p in linux/amd64 linux/arm64; do \
 		os=$${p%/*}; arch=$${p#*/}; \
-		out=$(AGENT_EMBED_DIR)/fireneb-ops-agent-$$ver-$$os-$$arch; \
+		out=$(AGENT_EMBED_DIR)/sigxor-ops-agent-$$ver-$$os-$$arch; \
 		GOOS=$$os GOARCH=$$arch CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$$ver" -o $$out ./cmd/agent || exit 1; \
 		echo "[ok] $$out"; \
 	done
 
 agent:
-	@go build -trimpath -ldflags "-s -w -X main.version=$(VERSION)" -o bin/fireneb-ops-agent$(GOEXE) ./cmd/agent
-	@echo "[ok] built bin/fireneb-ops-agent$(GOEXE)"
+	@go build -trimpath -ldflags "-s -w -X main.version=$(VERSION)" -o bin/sigxor-ops-agent$(GOEXE) ./cmd/agent
+	@echo "[ok] built bin/sigxor-ops-agent$(GOEXE)"
 
 agent-dist:
 	@mkdir -p dist
@@ -110,12 +122,34 @@ agent-dist:
 		os=$${p%/*}; arch=$${p#*/}; \
 		ext=$$( [ "$$os" = "windows" ] && echo .exe || echo "" ); \
 		ver=$$(echo $(VERSION) | sed 's/^v//'); \
-		out=dist/fireneb-ops-agent-$$ver-$$os-$$arch$$ext; \
+		out=dist/sigxor-ops-agent-$$ver-$$os-$$arch$$ext; \
 		GOOS=$$os GOARCH=$$arch CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$$ver" -o $$out ./cmd/agent || exit 1; \
 		echo "[ok] $$out"; \
 	done
 
+publish: build
+	@$(PS) -NoProfile -ExecutionPolicy Bypass -File scripts/publish.ps1 $(ARGS)
+
+package: build
+	@$(PS) -NoProfile -ExecutionPolicy Bypass -File scripts/build-installer.ps1 $(INSTALLER_ARGS)
+	@echo "[ok] installer -> dist/installer"
+
+test:
+	@go test ./internal/... ./cmd/...
+
+verify:
+	@$(PS) -NoProfile -ExecutionPolicy Bypass -File scripts/verify-version.ps1 $(ARGS)
+
+release: verify
+	@git diff --quiet && git diff --cached --quiet || { echo "[error] working tree is dirty - commit the version bump first"; exit 1; }
+	@git rev-parse -q --verify "refs/tags/v$(VERSION)" >/dev/null && { echo "[error] tag v$(VERSION) already exists"; exit 1; } || true
+	@git tag -a "v$(VERSION)" -m "$(APP_ID) v$(VERSION)"
+	@echo "[ok] tagged v$(VERSION)"
+	@git push origin "v$(VERSION)"
+	@echo "[ok] pushed v$(VERSION)"
+
 clean:
-	@rm -rf bin dist build/bin
+	@rm -rf bin dist build/bin publish/release
+	@rm -f $(AGENT_EMBED_DIR)/sigxor-ops-agent-*
 	@rm -f $(AGENT_EMBED_DIR)/fireneb-ops-agent-*
 	@echo "[ok] cleaned build output"

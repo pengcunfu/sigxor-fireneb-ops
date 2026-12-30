@@ -14,11 +14,11 @@ import (
 	"strings"
 	"testing"
 
-	"databak/internal/blob"
-	"databak/internal/metricalert"
-	"databak/internal/probe"
-	"databak/internal/storage"
-	"databak/internal/webapi"
+	"SigxorOperations/internal/blob"
+	"SigxorOperations/internal/metricalert"
+	"SigxorOperations/internal/probe"
+	"SigxorOperations/internal/storage"
+	"SigxorOperations/internal/webapi"
 	"gorm.io/gorm"
 )
 
@@ -95,7 +95,7 @@ func newHarnessWith(t *testing.T, blobs webapi.BlobStore) *harness {
 
 func (h *harness) do(method, path, token string, body any) (int, map[string]any) {
 	h.t.Helper()
-	if token != "" && strings.HasPrefix(token, "dbk_") {
+	if token != "" && strings.HasPrefix(token, "sxo_") {
 		return h.doWithHeader(method, path, "X-API-Key", token, body)
 	}
 	return h.doWithHeader(method, path, "Authorization", "Bearer "+token, body)
@@ -500,8 +500,8 @@ func TestStorageConfigAPI(t *testing.T) {
 		"backend": "cos",
 		"cos": map[string]any{
 			"secretId": "AKIDtest", "secretKey": "secret-test",
-			"bucket": "databak-1250000000", "region": "ap-guangzhou",
-			"prefix": "databak/", "presignTtlSeconds": 300,
+			"bucket": "sigxoroperations-1250000000", "region": "ap-guangzhou",
+			"prefix": "SigxorOperations/", "presignTtlSeconds": 300,
 		},
 	})
 	if status != http.StatusOK || resp["info"].(map[string]any)["kind"] != "cos" {
@@ -521,8 +521,8 @@ func TestStorageConfigAPI(t *testing.T) {
 		"backend": "cos",
 		"cos": map[string]any{
 			"secretId": "AKIDtest", "secretKey": "",
-			"bucket": "databak-1250000000", "region": "ap-guangzhou",
-			"prefix": "databak/", "presignTtlSeconds": 600,
+			"bucket": "sigxoroperations-1250000000", "region": "ap-guangzhou",
+			"prefix": "SigxorOperations/", "presignTtlSeconds": 600,
 		},
 	})
 	if status != http.StatusOK {

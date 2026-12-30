@@ -9,9 +9,9 @@ import (
 func clearEnv(t *testing.T) {
 	t.Helper()
 	for _, k := range []string{
-		"DATABAK_LISTEN", "DATABAK_DATA_DIR", "DATABAK_DB_PATH", "DATABAK_JWT_SECRET",
-		"DATABAK_ADMIN_USERNAME", "DATABAK_ADMIN_PASSWORD", "DATABAK_LOG_LEVEL",
-		"DATABAK_MAX_UPLOAD_BYTES",
+		"SIGXOROPERATIONS_LISTEN", "SIGXOROPERATIONS_DATA_DIR", "SIGXOROPERATIONS_DB_PATH", "SIGXOROPERATIONS_JWT_SECRET",
+		"SIGXOROPERATIONS_ADMIN_USERNAME", "SIGXOROPERATIONS_ADMIN_PASSWORD", "SIGXOROPERATIONS_LOG_LEVEL",
+		"SIGXOROPERATIONS_MAX_UPLOAD_BYTES",
 	} {
 		t.Setenv(k, "")
 	}
@@ -26,7 +26,7 @@ func TestDefaultsWithoutFile(t *testing.T) {
 	if cfg.Listen != "127.0.0.1:8095" {
 		t.Fatalf("listen = %q, want 127.0.0.1:8095", cfg.Listen)
 	}
-	wantDB := filepath.Join("data", "databak.db")
+	wantDB := filepath.Join("data", "sigxor-operations.db")
 	if cfg.DBPath != wantDB {
 		t.Fatalf("db_path = %q, want %q", cfg.DBPath, wantDB)
 	}
@@ -45,8 +45,8 @@ func TestYAMLAndEnvOverrides(t *testing.T) {
 	if err := os.WriteFile(path, []byte(yaml), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("DATABAK_DATA_DIR", "./custom-data")
-	t.Setenv("DATABAK_JWT_SECRET", "env-secret")
+	t.Setenv("SIGXOROPERATIONS_DATA_DIR", "./custom-data")
+	t.Setenv("SIGXOROPERATIONS_JWT_SECRET", "env-secret")
 	cfg, err := Load(path)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
@@ -63,7 +63,7 @@ func TestYAMLAndEnvOverrides(t *testing.T) {
 	if cfg.JWTSecret != "env-secret" {
 		t.Fatalf("jwt secret not overridden")
 	}
-	if cfg.DBPath != filepath.Join("custom-data", "databak.db") {
+	if cfg.DBPath != filepath.Join("custom-data", "sigxor-operations.db") {
 		t.Fatalf("db path = %q", cfg.DBPath)
 	}
 }

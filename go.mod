@@ -1,4 +1,4 @@
-module databak
+module SigxorOperations
 
 go 1.26.0
 

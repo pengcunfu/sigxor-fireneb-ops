@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"SigxorOperations/internal/datadir"
 )
 
 // Config holds process-level settings only.
@@ -97,36 +99,36 @@ func Load(path string) (*Config, error) {
 		}
 	}
 
-	if v := os.Getenv("DATABAK_LISTEN"); v != "" {
+	if v := os.Getenv("SIGXOROPERATIONS_LISTEN"); v != "" {
 		cfg.Listen = v
 	}
-	if v := os.Getenv("DATABAK_DATA_DIR"); v != "" {
+	if v := os.Getenv("SIGXOROPERATIONS_DATA_DIR"); v != "" {
 		cfg.DataDir = v
 	}
-	if v := os.Getenv("DATABAK_DB_PATH"); v != "" {
+	if v := os.Getenv("SIGXOROPERATIONS_DB_PATH"); v != "" {
 		cfg.DBPath = v
 	}
-	if v := os.Getenv("DATABAK_JWT_SECRET"); v != "" {
+	if v := os.Getenv("SIGXOROPERATIONS_JWT_SECRET"); v != "" {
 		cfg.JWTSecret = v
 	}
-	if v := os.Getenv("DATABAK_ADMIN_USERNAME"); v != "" {
+	if v := os.Getenv("SIGXOROPERATIONS_ADMIN_USERNAME"); v != "" {
 		cfg.Bootstrap.AdminUsername = v
 	}
-	if v := os.Getenv("DATABAK_ADMIN_PASSWORD"); v != "" {
+	if v := os.Getenv("SIGXOROPERATIONS_ADMIN_PASSWORD"); v != "" {
 		cfg.Bootstrap.AdminPassword = v
 	}
-	if v := os.Getenv("DATABAK_LOG_LEVEL"); v != "" {
+	if v := os.Getenv("SIGXOROPERATIONS_LOG_LEVEL"); v != "" {
 		cfg.LogLevel = v
 	}
-	if v := os.Getenv("DATABAK_MAX_UPLOAD_BYTES"); v != "" {
+	if v := os.Getenv("SIGXOROPERATIONS_MAX_UPLOAD_BYTES"); v != "" {
 		n, err := strconv.ParseInt(v, 10, 64)
 		if err != nil {
-			return nil, fmt.Errorf("config: invalid DATABAK_MAX_UPLOAD_BYTES: %w", err)
+			return nil, fmt.Errorf("config: invalid SIGXOROPERATIONS_MAX_UPLOAD_BYTES: %w", err)
 		}
 		cfg.MaxUploadBytes = n
 	}
 	if strings.TrimSpace(cfg.DBPath) == "" {
-		cfg.DBPath = filepath.Join(cfg.DataDir, "databak.db")
+		cfg.DBPath = filepath.Join(cfg.DataDir, datadir.DBFile)
 	}
 	if err := cfg.validate(); err != nil {
 		return nil, err

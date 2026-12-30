@@ -25,7 +25,7 @@ func newTestStore(t *testing.T) *Local {
 func TestSaveOpenRemove(t *testing.T) {
 	st := newTestStore(t)
 	ctx := context.Background()
-	payload := []byte("hello databak 备份")
+	payload := []byte("hello sigxoroperations 备份")
 	info, err := st.Save(ctx, bytes.NewReader(payload), 42, 1024)
 	if err != nil {
 		t.Fatalf("Save: %v", err)

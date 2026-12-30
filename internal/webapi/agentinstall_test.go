@@ -13,12 +13,12 @@ func TestParseUpdateName(t *testing.T) {
 		arch    string
 		ok      bool
 	}{
-		{"fireneb-ops-agent-1.2.0-linux-amd64", "1.2.0", "linux", "amd64", true},
-		{"fireneb-ops-agent-1.2.0-windows-amd64.exe", "1.2.0", "windows", "amd64", true},
+		{"sigxor-ops-agent-1.2.0-linux-amd64", "1.2.0", "linux", "amd64", true},
+		{"sigxor-ops-agent-1.2.0-windows-amd64.exe", "1.2.0", "windows", "amd64", true},
 		{"smon-agent-0.9.1-linux-arm64", "0.9.1", "linux", "arm64", true},
 		{"agent-1.0.0-linux-amd64", "", "", "", false},
-		{"fireneb-ops-agent-linux-amd64", "", "", "", false},
-		{"fireneb-ops-agent-1.0.0-linux-amd64.zip", "", "", "", false},
+		{"sigxor-ops-agent-linux-amd64", "", "", "", false},
+		{"sigxor-ops-agent-1.0.0-linux-amd64.zip", "", "", "", false},
 	}
 	for _, c := range cases {
 		u, ok := parseUpdateName(c.name)

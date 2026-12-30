@@ -20,9 +20,9 @@ import (
 	"sync"
 	"time"
 
-	"databak/internal/secret"
-	"databak/internal/sshutil"
-	"databak/internal/storage"
+	"SigxorOperations/internal/secret"
+	"SigxorOperations/internal/sshutil"
+	"SigxorOperations/internal/storage"
 )
 
 // State values surfaced to the admin UI.

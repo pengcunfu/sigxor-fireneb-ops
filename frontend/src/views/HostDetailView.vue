@@ -181,7 +181,7 @@
         v-else-if="installOk"
         type="success"
         :closable="false"
-        :title="`已安装 ${installResult.version || ''} 并启动 ${installResult.service || 'fireneb-ops-agent'}`"
+        :title="`已安装 ${installResult.version || ''} 并启动 ${installResult.service || 'sigxor-ops-agent'}`"
         class="key-alert"
       />
       <el-table v-loading="installing" :data="installSteps" size="small" max-height="360">
@@ -363,7 +363,7 @@ async function installAgent() {
         return
       }
       await ElMessageBox.confirm(
-        `将通过已登记的 SSH 信息上传并安装 fireneb-ops-agent。Agent 会通过 SSH 回连隧道上报到桌面版（${serverUrl}）。`,
+        `将通过已登记的 SSH 信息上传并安装 sigxor-ops-agent。Agent 会通过 SSH 回连隧道上报到桌面版（${serverUrl}）。`,
         '远程安装 Agent',
         {
           type: 'warning',
@@ -373,7 +373,7 @@ async function installAgent() {
       )
     } else {
       const { value } = await ElMessageBox.prompt(
-        '将通过已登记的 SSH 信息上传并安装 fireneb-ops-agent，覆盖同名二进制并重启服务。请确认远程 agent 回连本平台的地址：',
+        '将通过已登记的 SSH 信息上传并安装 sigxor-ops-agent，覆盖同名二进制并重启服务。请确认远程 agent 回连本平台的地址：',
         '远程安装 Agent',
         {
           inputValue: runtime.agentServerUrl || window.location.origin,

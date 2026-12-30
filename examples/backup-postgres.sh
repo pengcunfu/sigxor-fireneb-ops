@@ -2,7 +2,7 @@
 # 上传 PostgreSQL 自定义格式备份（pg_dump -Fc）。
 #
 # 依赖：pg_dump、curl
-# 必填：DATABAK_URL、DATABAK_API_KEY、PGDATABASE
+# 必填：SIGXOROPERATIONS_URL、SIGXOROPERATIONS_API_KEY、PGDATABASE
 # 可选：PGHOST / PGPORT / PGUSER / PGPASSWORD（pg_dump 原生环境变量）
 set -euo pipefail
 

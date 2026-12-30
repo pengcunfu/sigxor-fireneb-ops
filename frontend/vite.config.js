@@ -2,9 +2,9 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
 // The optional dev server proxies API calls to the desktop app's local HTTP
-// service. Override the target with DATABAK_DEV_URL (the port is saved in
+// service. Override the target with SIGXOROPERATIONS_DEV_URL (the port is saved in
 // <data_dir>/listen_port).
-const backend = process.env.DATABAK_DEV_URL || 'http://127.0.0.1:8095'
+const backend = process.env.SIGXOROPERATIONS_DEV_URL || 'http://127.0.0.1:8095'
 
 export default defineConfig({
   plugins: [vue()],

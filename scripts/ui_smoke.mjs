@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Headless-Chrome UI smoke test for the Vue + Element Plus admin UI.
- * Launches against an already-running SigXorOps local HTTP service and a Chrome
+ * Launches against an already-running SigxorOperations local HTTP service and a Chrome
  * instance started with --remote-debugging-port=9222.
  *
  *   chrome --headless=new --remote-debugging-port=9222 --user-data-dir=/tmp/dbk \
@@ -14,10 +14,10 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-const BASE = (process.env.DATABAK_BASE_URL || 'http://127.0.0.1:18090').replace(/\/$/, '')
+const BASE = (process.env.SIGXOROPERATIONS_BASE_URL || 'http://127.0.0.1:18090').replace(/\/$/, '')
 const CDP = (process.env.CDP_URL || 'http://127.0.0.1:9222').replace(/\/$/, '')
-const USER = process.env.DATABAK_USER || 'admin@fireneb.com'
-const PASSWORD = process.env.DATABAK_PASSWORD || 'smoke-pass-123'
+const USER = process.env.SIGXOROPERATIONS_USER || 'admin@fireneb.com'
+const PASSWORD = process.env.SIGXOROPERATIONS_PASSWORD || 'smoke-pass-123'
 const OUT = process.env.SHOT_DIR || '.smoke/shots'
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -114,8 +114,8 @@ const session = await evalJS(`(async () => {
   });
   const data = await res.json();
   if (!res.ok) return { error: data.error || 'login failed' };
-  localStorage.setItem('databak_token', data.token);
-  localStorage.setItem('databak_user', JSON.stringify(data.user));
+  localStorage.setItem('sigxoroperations_token', data.token);
+  localStorage.setItem('sigxoroperations_user', JSON.stringify(data.user));
   return { token: data.token };
 })()`)
 if (!session?.token) throw new Error('login failed in browser: ' + (session?.error || 'unknown'))
@@ -218,7 +218,7 @@ await evalJS(`localStorage.clear()`)
 await send('Page.navigate', { url: BASE + '/docs/api' })
 await waitFor(async () => evalJS(`!!document.querySelector('.docs-shell .markdown-body')`))
 const docsPublic = await evalJS(`document.querySelector('.markdown-body').innerText.slice(0, 200)`)
-if (!docsPublic.includes('SigXorOps 燧岚运维台') || !docsPublic.includes('API 文档')) {
+if (!docsPublic.includes('SigxorOperations 燧岚运维') || !docsPublic.includes('API 文档')) {
   throw new Error('public docs did not render')
 }
 console.log('PASS docs render without login')

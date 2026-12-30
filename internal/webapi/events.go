@@ -3,7 +3,7 @@ package webapi
 import (
 	"net/http"
 
-	"databak/internal/storage"
+	"SigxorOperations/internal/storage"
 )
 
 func (s *Server) listEvents(w http.ResponseWriter, r *http.Request) {

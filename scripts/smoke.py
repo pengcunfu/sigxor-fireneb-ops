@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""End-to-end smoke test for a running SigXorOps local HTTP service.
+"""End-to-end smoke test for a running SigxorOperations local HTTP service.
 
 Usage:
     python -I scripts/smoke.py
 
 Environment:
-    DATABAK_BASE_URL   default http://127.0.0.1:18090 (desktop listen_port)
-    DATABAK_USER       default admin@fireneb.com
-    DATABAK_PASSWORD   default smoke-pass-123
+    SIGXOROPERATIONS_BASE_URL   default http://127.0.0.1:18090 (desktop listen_port)
+    SIGXOROPERATIONS_USER       default admin@fireneb.com
+    SIGXOROPERATIONS_PASSWORD   default smoke-pass-123
 
 The script creates apps, keys, backups, heartbeats and probes, so point it at
 a throwaway instance. Exits non-zero on the first assertion failure.
@@ -25,9 +25,9 @@ import uuid
 
 sys.stdout.reconfigure(encoding="utf-8")
 
-BASE = os.environ.get("DATABAK_BASE_URL", "http://127.0.0.1:18090").rstrip("/")
-USER = os.environ.get("DATABAK_USER", "admin@fireneb.com")
-PASSWORD = os.environ.get("DATABAK_PASSWORD", "smoke-pass-123")
+BASE = os.environ.get("SIGXOROPERATIONS_BASE_URL", "http://127.0.0.1:18090").rstrip("/")
+USER = os.environ.get("SIGXOROPERATIONS_USER", "admin@fireneb.com")
+PASSWORD = os.environ.get("SIGXOROPERATIONS_PASSWORD", "smoke-pass-123")
 SUFFIX = time.strftime("%m%d%H%M%S")
 
 
@@ -65,7 +65,7 @@ def expect(cond, msg):
 
 
 def multipart(fields, filename, content):
-    boundary = "----databak" + uuid.uuid4().hex
+    boundary = "----sigxoroperations" + uuid.uuid4().hex
     chunks = []
     for name, value in fields.items():
         chunks.append(
@@ -140,7 +140,7 @@ def main():
 
     key_resp = request("POST", f"/api/apps/{app_id}/keys", token=token, body={"name": "smoke"})[1]
     api_key = key_resp["key"]
-    expect(api_key.startswith("dbk_"), "API key issued once with dbk_ prefix")
+    expect(api_key.startswith("sxo_"), "API key issued once with sxo_ prefix")
 
     payload = ("备份内容 %s\n" % SUFFIX).encode("utf-8")
     sha = hashlib.sha256(payload).hexdigest()
@@ -268,8 +268,8 @@ def main():
     settings = request("GET", "/api/settings", token=token)[1]
     expect("site_name" in settings and "webhook_url" in settings, "settings expose defaults")
     expect("max_upload_bytes" in settings, "runtime upload limit is editable")
-    request("PUT", "/api/settings", token=token, body={"site_name": "databak 冒烟"})
-    expect(request("GET", "/api/settings", token=token)[1]["site_name"] == "databak 冒烟", "settings update persists")
+    request("PUT", "/api/settings", token=token, body={"site_name": "sigxoroperations 冒烟"})
+    expect(request("GET", "/api/settings", token=token)[1]["site_name"] == "sigxoroperations 冒烟", "settings update persists")
 
     storage = request("GET", "/api/storage", token=token)[1]
     expect(storage["kind"] in ("local", "cos"), "storage backend info exposed")

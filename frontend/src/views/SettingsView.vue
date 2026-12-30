@@ -33,7 +33,7 @@
             </el-col>
           </el-row>
           <el-form-item label="Webhook URL">
-            <el-input v-model="settingsForm.webhook_url" placeholder="https://example.com/hooks/databak" />
+            <el-input v-model="settingsForm.webhook_url" placeholder="https://example.com/hooks/sigxoroperations" />
           </el-form-item>
           <el-alert
             type="info"
@@ -110,7 +110,7 @@
           <template #header><span class="panel-title">Agent 安装包</span></template>
           <div class="form-hint" style="margin-bottom: 10px">
             供服务器详情页「通过 SSH 安装 Agent」使用。文件名格式：
-            fireneb-ops-agent-&lt;版本&gt;-&lt;os&gt;-&lt;arch&gt;[.exe]。
+            sigxor-ops-agent-&lt;版本&gt;-&lt;os&gt;-&lt;arch&gt;[.exe]。
           </div>
           <div class="form-actions" style="margin-top: 0">
             <el-upload
@@ -233,7 +233,7 @@
               </el-col>
               <el-col :xs="24" :sm="12">
                 <el-form-item label="存储桶">
-                  <el-input v-model="storageForm.cos.bucket" placeholder="databak-1250000000" />
+                  <el-input v-model="storageForm.cos.bucket" placeholder="sigxoroperations-1250000000" />
                 </el-form-item>
               </el-col>
               <el-col :xs="24" :sm="12">
@@ -248,7 +248,7 @@
               </el-col>
               <el-col :xs="24" :sm="12">
                 <el-form-item label="对象前缀">
-                  <el-input v-model="storageForm.cos.prefix" placeholder="databak/" />
+                  <el-input v-model="storageForm.cos.prefix" placeholder="sigxoroperations/" />
                 </el-form-item>
               </el-col>
               <el-col :xs="24" :sm="12">
@@ -351,7 +351,7 @@ const error = ref('')
 const activeTab = ref('general')
 
 const settingsForm = reactive({
-  site_name: '燧岚运维台',
+  site_name: '燧岚运维',
   notify_enabled: true,
   notify_min_severity: 'warning',
   webhook_url: '',
@@ -377,7 +377,7 @@ const storageForm = reactive({
     bucket: '',
     region: 'ap-guangzhou',
     endpoint: '',
-    prefix: 'databak/',
+    prefix: 'sigxoroperations/',
     sse: '',
     storageClass: '',
   },
@@ -398,7 +398,7 @@ async function load() {
   try {
     const [s, cfg] = await Promise.all([api.get('/api/settings'), api.get('/api/storage/config')])
     Object.assign(settingsForm, {
-      site_name: s.site_name || '燧岚运维台',
+      site_name: s.site_name || '燧岚运维',
       notify_enabled: s.notify_enabled !== 'false',
       notify_min_severity: s.notify_min_severity || 'warning',
       webhook_url: s.webhook_url || '',
@@ -430,7 +430,7 @@ async function load() {
         bucket: cfg.cos?.bucket || '',
         region: cfg.cos?.region || 'ap-guangzhou',
         endpoint: cfg.cos?.endpoint || '',
-        prefix: cfg.cos?.prefix || 'databak/',
+        prefix: cfg.cos?.prefix || 'sigxoroperations/',
         sse: cfg.cos?.sse || '',
         storageClass: cfg.cos?.storageClass || '',
       },
@@ -500,7 +500,7 @@ async function saveSettings() {
   savingSettings.value = true
   try {
     const payload = {
-      site_name: settingsForm.site_name.trim() || '燧岚运维台',
+      site_name: settingsForm.site_name.trim() || '燧岚运维',
       notify_enabled: settingsForm.notify_enabled ? 'true' : 'false',
       notify_min_severity: settingsForm.notify_min_severity,
       webhook_url: settingsForm.webhook_url.trim(),

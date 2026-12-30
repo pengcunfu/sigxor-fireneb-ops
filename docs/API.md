@@ -1,4 +1,4 @@
-# SigXorOps 燧岚运维台 API 文档
+# SigxorOperations 燧岚运维 API 文档
 
 版本：v1.0 · 对应 OpenAPI 文件：[`openapi.yaml`](openapi.yaml)（运行时也可访问 `/api/openapi.yaml`）
 
@@ -42,7 +42,7 @@ Web 文档中心：`/docs`（公开访问，无需登录）。原始 Markdown �
 在请求头携带：
 
 ```
-X-API-Key: dbk_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+X-API-Key: sxo_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 ```
 
 API Key 在后台「应用详情 → 新建密钥」创建，**明文只显示一次**。服务端只保存 SHA-256，按应用隔离：
@@ -59,7 +59,7 @@ X-Agent-Key: agk_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 ```
 
 Agent Key 在后台「服务器详情 → Agent 密钥」创建，**明文只显示一次**。`agk_` 与应用的
-`dbk_` 前缀隔离：agent key 只能连接 agent WebSocket 与更新接口，无法访问备份 API；反之亦然。
+`sxo_` 前缀隔离：agent key 只能连接 agent WebSocket 与更新接口，无法访问备份 API；反之亦然。
 
 ### 2.2 管理 API（`/api/*`）
 
@@ -72,7 +72,7 @@ JWT 由桌面版自动登录接口 `POST /api/auth/desktop` 签发（前端启�
 
 ### 2.3 浏览器下载
 
-登录或桌面自动登录响应会同时设置 `dbk_token` HttpOnly + SameSite=Lax Cookie，**仅下载端点**接受该 Cookie，
+登录或桌面自动登录响应会同时设置 `sxo_token` HttpOnly + SameSite=Lax Cookie，**仅下载端点**接受该 Cookie，
 因此后台的 `<a href>` 下载链接可以直接使用。其余写操作只接受 Bearer，避免 CSRF。
 
 ## 3. 开放 API（应用侧）
@@ -93,7 +93,7 @@ GET /api/health
 
 ```http
 GET /api/v1/status
-X-API-Key: dbk_...
+X-API-Key: sxo_...
 ```
 
 ```json
@@ -131,7 +131,7 @@ COS 后端使用两阶段直传：平台签发预签名 PUT 地址，接入方�
 ```http
 POST /api/v1/backups/presign
 Content-Type: application/json
-X-API-Key: dbk_...
+X-API-Key: sxo_...
 ```
 
 | 字段 | 必填 | 说明 |
@@ -148,9 +148,9 @@ X-API-Key: dbk_...
 
 ```json
 {
-  "key": "databak/1/2026/10/6f1c....bin",
+  "key": "sigxoroperations/1/2026/10/6f1c....bin",
   "method": "PUT",
-  "url": "https://databak-1250000000.cos.ap-guangzhou.myqcloud.com/...q-signature...",
+  "url": "https://sigxoroperations-1250000000.cos.ap-guangzhou.myqcloud.com/...q-signature...",
   "headers": {
     "content-type": "application/octet-stream",
     "x-cos-server-side-encryption": "AES256"
@@ -172,11 +172,11 @@ X-API-Key: dbk_...
 ```http
 POST /api/v1/backups/complete
 Content-Type: application/json
-X-API-Key: dbk_...
+X-API-Key: sxo_...
 ```
 
 ```json
-{ "key": "databak/1/2026/10/6f1c....bin" }
+{ "key": "sigxoroperations/1/2026/10/6f1c....bin" }
 ```
 
 平台对该对象发起 HEAD 请求，校验它存在、实际大小等于 `size`、且不超过上传上限，然后写入备份记录并返回 `201`（字段与 3.4.3 的响应相同）。整个过程不下载对象内容。
@@ -196,7 +196,7 @@ X-API-Key: dbk_...
 ```http
 POST /api/v1/backups
 Content-Type: multipart/form-data
-X-API-Key: dbk_...
+X-API-Key: sxo_...
 ```
 
 | 字段 | 必填 | 说明 |
@@ -237,21 +237,21 @@ COS 直传的完整 shell 实现（解析 presign 响应、原样发送签名头
 ```bash
 # MySQL
 mysqldump --single-transaction --quick order | gzip > /tmp/order.sql.gz
-curl -fsS -X POST "$DATABAK_URL/api/v1/backups" \
-  -H "X-API-Key: $DATABAK_API_KEY" \
+curl -fsS -X POST "$SIGXOROPERATIONS_URL/api/v1/backups" \
+  -H "X-API-Key: $SIGXOROPERATIONS_API_KEY" \
   -F 'kind=mysql_dump' -F "source=$(hostname)" \
   -F 'file=@/tmp/order.sql.gz'
 
 # PostgreSQL
 pg_dump -Fc -d order > /tmp/order.dump
-curl -fsS -X POST "$DATABAK_URL/api/v1/backups" \
-  -H "X-API-Key: $DATABAK_API_KEY" \
+curl -fsS -X POST "$SIGXOROPERATIONS_URL/api/v1/backups" \
+  -H "X-API-Key: $SIGXOROPERATIONS_API_KEY" \
   -F 'kind=postgres_dump' -F 'file=@/tmp/order.dump'
 
 # 目录归档
 tar -czf /tmp/upload.tar.gz -C /var/www app/storage
-curl -fsS -X POST "$DATABAK_URL/api/v1/backups" \
-  -H "X-API-Key: $DATABAK_API_KEY" \
+curl -fsS -X POST "$SIGXOROPERATIONS_URL/api/v1/backups" \
+  -H "X-API-Key: $SIGXOROPERATIONS_API_KEY" \
   -F 'kind=archive' -F 'file=@/tmp/upload.tar.gz'
 ```
 
@@ -284,16 +284,16 @@ GET /api/v1/backups/{id}
 
 ```http
 GET /api/v1/backups/{id}/download
-X-API-Key: dbk_...
+X-API-Key: sxo_...
 ```
 
 - **COS 后端**：返回 `302`，`Location` 为预签名 URL（默认 5 分钟有效）；请让 HTTP 客户端跟随重定向。
 - **本地后端**：直接返回文件流，支持 `Range`（`206`）、`If-Modified-Since`。
 
 ```bash
-curl -fL -H "X-API-Key: $DATABAK_API_KEY" \
+curl -fL -H "X-API-Key: $SIGXOROPERATIONS_API_KEY" \
   -o backup.sql.gz \
-  "$DATABAK_URL/api/v1/backups/42/download"
+  "$SIGXOROPERATIONS_URL/api/v1/backups/42/download"
 ```
 
 > `-L` 不能省略。预签名 URL 本身即授权，注意不要转发到公开渠道。
@@ -311,7 +311,7 @@ DELETE /api/v1/backups/{id}
 ```http
 POST /api/v1/heartbeat
 Content-Type: application/json
-X-API-Key: dbk_...
+X-API-Key: sxo_...
 ```
 
 ```json
@@ -354,8 +354,8 @@ X-API-Key: dbk_...
 
 ```bash
 while true; do
-  curl -fsS -X POST "$DATABAK_URL/api/v1/heartbeat" \
-    -H "X-API-Key: $DATABAK_API_KEY" \
+  curl -fsS -X POST "$SIGXOROPERATIONS_URL/api/v1/heartbeat" \
+    -H "X-API-Key: $SIGXOROPERATIONS_API_KEY" \
     -H 'Content-Type: application/json' \
     -d "{\"instance\":\"$(hostname)\",\"status\":\"ok\"}" >/dev/null
   sleep 60
@@ -470,7 +470,7 @@ POST /api/v1/licenses/activate
 {"machine_code":"...","license_key":"..."}
 ```
 
-授权绑定了应用时，请求体需额外携带 `"app_key":"dbk_..."`（该应用的 API Key）。
+授权绑定了应用时，请求体需额外携带 `"app_key":"sxo_..."`（该应用的 API Key）。
 
 ## 4. 管理 API（后台使用，JWT）
 
@@ -520,7 +520,7 @@ POST /api/v1/licenses/activate
 脚本或调试仍可使用密码登录（首次启动的默认管理员为 `admin@fireneb.com` / `password`）：
 
 ```bash
-curl -sS -X POST "$DATABAK_URL/api/auth/login" \
+curl -sS -X POST "$SIGXOROPERATIONS_URL/api/auth/login" \
   -H 'Content-Type: application/json' \
   -d '{"username":"admin@fireneb.com","password":"..."}'
 ```
@@ -612,7 +612,7 @@ curl -sS -X POST "$DATABAK_URL/api/auth/login" \
 
 | Key | 默认值 | 说明 |
 |---|---|---|
-| `site_name` | `燧岚运维台` | 后台标题 |
+| `site_name` | `燧岚运维` | 后台标题 |
 | `webhook_url` | 空 | 通知地址，空表示关闭 |
 | `notify_enabled` | `true` | `true` / `false` |
 | `notify_min_severity` | `warning` | `info` / `warning` / `critical` |
@@ -629,7 +629,7 @@ curl -sS -X POST "$DATABAK_URL/api/auth/login" \
 
 ```json
 {
-  "source": "databak",
+  "source": "sigxoroperations",
   "event": {
     "id": 10,
     "kind": "probe_down",
@@ -656,23 +656,23 @@ Authorization: Bearer <JWT>
 ```json
 {
   "backend": "cos",
-  "localDir": "/opt/databak/data/blobs",
+  "localDir": "/opt/sigxoroperations/data/blobs",
   "cos": {
     "secretId": "AKID...",
     "secretKey": "",
     "secretKeySet": true,
-    "bucket": "databak-1250000000",
+    "bucket": "sigxoroperations-1250000000",
     "region": "ap-guangzhou",
     "endpoint": "",
-    "prefix": "databak/",
+    "prefix": "sigxoroperations/",
     "sse": "AES256",
     "storageClass": "STANDARD_IA",
     "presignTtlSeconds": 300
   },
   "info": {
     "kind": "cos",
-    "location": "https://databak-1250000000.cos.ap-guangzhou.myqcloud.com",
-    "prefix": "databak/",
+    "location": "https://sigxoroperations-1250000000.cos.ap-guangzhou.myqcloud.com",
+    "prefix": "sigxoroperations/",
     "presigned": true,
     "presignTtlSeconds": 300,
     "directUpload": true
@@ -693,10 +693,10 @@ Content-Type: application/json
   "cos": {
     "secretId": "AKID...",
     "secretKey": "***",          // 留空表示沿用已保存的密钥
-    "bucket": "databak-1250000000",
+    "bucket": "sigxoroperations-1250000000",
     "region": "ap-guangzhou",
     "endpoint": "",
-    "prefix": "databak/",
+    "prefix": "sigxoroperations/",
     "sse": "AES256",
     "storageClass": "STANDARD_IA",
     "presignTtlSeconds": 300
@@ -722,7 +722,7 @@ Content-Type: application/json
 | GET/PATCH/DELETE | `/api/hosts/{id}` | 详情（含 `latestSnapshot`）/ 改名打标签调阈值 / 停用（历史保留） |
 | GET/POST | `/api/hosts/{id}/keys` | agent 密钥列表 / 生成（明文只返回一次，字段 `key`） |
 | DELETE | `/api/hosts/{id}/keys/{keyId}` | 吊销密钥 |
-| POST | `/api/hosts/{id}/install-agent` | 通过已登记的 SSH 凭据安装 `fireneb-ops-agent`（仅 Linux + systemd） |
+| POST | `/api/hosts/{id}/install-agent` | 通过已登记的 SSH 凭据安装 `sigxor-ops-agent`（仅 Linux + systemd） |
 | WS | `/api/hosts/{id}/terminal` | 浏览器 SSH 终端，升级为 WebSocket；使用登录 Cookie 鉴权 |
 | GET | `/api/hosts/{id}/metrics/history` | 历史曲线，`metric` ∈ `cpu_usage` `mem_usage` `load1` `load5` `load15` `net_rx_bps` `net_tx_bps` `disk_used_percent`；`from`/`to`（RFC3339）、`target`（磁盘挂载点）；降采样 ≤1000 点 |
 | GET | `/api/hosts/{id}/processes` | 进程采样（`ts` 省略取最新） |
@@ -755,7 +755,7 @@ SSH 用户为 root 或具备免密 sudo；当前不校验远端主机指纹。
 
 `GET /api/hosts/{id}/terminal` 通过 WebSocket 提供交互式 SSH 终端：二进制帧承载终端输出，
 文本帧作为键盘输入；发送 `{"type":"resize","cols":120,"rows":40}` 可调整 PTY 大小。
-握手使用桌面会话 Cookie（`dbk_token`）鉴权，桌面版自动登录后即可使用。
+握手使用桌面会话 Cookie（`sxo_token`）鉴权，桌面版自动登录后即可使用。
 
 ### 4.9 指标告警规则
 
@@ -773,14 +773,14 @@ SSH 用户为 root 或具备免密 sudo；当前不校验远端主机指纹。
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET/POST | `/api/updates` | 已分发版本列表 / 上传（multipart `file`，文件名必须为 `fireneb-ops-agent-<版本>-<os>-<arch>[.exe]`，旧 `smon-agent-` 前缀仍兼容） |
+| GET/POST | `/api/updates` | 已分发版本列表 / 上传（multipart `file`，文件名必须为 `sigxor-ops-agent-<版本>-<os>-<arch>[.exe]`，旧 `smon-agent-` 前缀仍兼容） |
 | DELETE | `/api/updates/{name}` | 删除一个版本 |
 
 agent 侧（X-Agent-Key）：
 
 ```http
 GET /api/v1/agent/update/check?version=&os=&arch=   # 不传 os/arch 时取请求方运行时
-→ {"available":true,"version":"1.1.0","filename":"fireneb-ops-agent-1.1.0-windows-amd64.exe","size":10527232,"url":"/api/v1/agent/update/download/..."}
+→ {"available":true,"version":"1.1.0","filename":"sigxor-ops-agent-1.1.0-windows-amd64.exe","size":10527232,"url":"/api/v1/agent/update/download/..."}
 
 GET /api/v1/agent/update/download/{name}            # 返回二进制流
 ```

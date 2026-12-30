@@ -19,9 +19,9 @@ import (
 	"github.com/gorilla/websocket"
 	"golang.org/x/crypto/ssh"
 
-	"databak/internal/secret"
-	"databak/internal/storage"
-	"databak/internal/tunnel"
+	"SigxorOperations/internal/secret"
+	"SigxorOperations/internal/storage"
+	"SigxorOperations/internal/tunnel"
 )
 
 // TestTunnelForwardsAgentTraffic exercises the real x/crypto/ssh remote

@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: SigXorOps 燧岚运维台 开放 API
+  title: SigxorOperations 燧岚运维 开放 API
   version: 1.0.0
   description: |
     备份与探活管理平台的接入 API。
@@ -448,7 +448,7 @@ components:
       type: apiKey
       in: header
       name: X-API-Key
-      description: 应用 API Key，形如 dbk_xxx
+      description: 应用 API Key，形如 sxo_xxx
   parameters:
     BackupID:
       name: id
@@ -525,7 +525,7 @@ components:
       properties:
         key:
           type: string
-          example: databak/1/2026/10/6f1c8a2b.bin
+          example: sigxoroperations/1/2026/10/6f1c8a2b.bin
         method:
           type: string
           example: PUT

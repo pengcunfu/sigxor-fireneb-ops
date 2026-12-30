@@ -10,9 +10,9 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	"databak/internal/agent"
-	"databak/internal/agentproto"
-	"databak/internal/storage"
+	"SigxorOperations/internal/agent"
+	"SigxorOperations/internal/agentproto"
+	"SigxorOperations/internal/storage"
 )
 
 // wsAgentReport opens the agent WebSocket, sends one report and returns the
@@ -96,7 +96,7 @@ func TestAgentReportFlow(t *testing.T) {
 	if status, _ := wsAgentReport(t, h.ts.URL, "", report); status != 401 {
 		t.Fatalf("unauthenticated report: %d", status)
 	}
-	if status, _ := wsAgentReport(t, h.ts.URL, "dbk_deadbeef", report); status != 401 {
+	if status, _ := wsAgentReport(t, h.ts.URL, "sxo_deadbeef", report); status != 401 {
 		t.Fatalf("app key on agent endpoint: %d", status)
 	}
 

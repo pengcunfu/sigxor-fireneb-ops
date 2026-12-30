@@ -15,13 +15,13 @@ import (
 	"sync"
 	"time"
 
-	"databak/docs"
-	"databak/frontend"
-	"databak/internal/blob"
-	"databak/internal/metricalert"
-	"databak/internal/probe"
-	"databak/internal/secret"
-	"databak/internal/storage"
+	"SigxorOperations/docs"
+	"SigxorOperations/frontend"
+	"SigxorOperations/internal/blob"
+	"SigxorOperations/internal/metricalert"
+	"SigxorOperations/internal/probe"
+	"SigxorOperations/internal/secret"
+	"SigxorOperations/internal/storage"
 )
 
 // BlobStore is the storage surface the API depends on. *blob.Manager

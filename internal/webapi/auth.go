@@ -10,7 +10,7 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
-	"databak/internal/storage"
+	"SigxorOperations/internal/storage"
 )
 
 const (
@@ -18,7 +18,7 @@ const (
 	appCtxKey     ctxKey = 2
 	apiKeyCtxKey  ctxKey = 3
 	hostCtxKey    ctxKey = 4
-	sessionCookie        = "dbk_token"
+	sessionCookie        = "sxo_token"
 )
 
 type ctxKey int

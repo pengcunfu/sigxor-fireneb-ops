@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"databak/internal/probe"
-	"databak/internal/storage"
+	"SigxorOperations/internal/probe"
+	"SigxorOperations/internal/storage"
 )
 
 type probeWriteRequest struct {

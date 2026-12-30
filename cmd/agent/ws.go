@@ -14,7 +14,7 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	"databak/internal/agentproto"
+	"SigxorOperations/internal/agentproto"
 )
 
 const (

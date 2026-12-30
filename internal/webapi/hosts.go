@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"databak/internal/agentproto"
-	"databak/internal/storage"
+	"SigxorOperations/internal/agentproto"
+	"SigxorOperations/internal/storage"
 )
 
 // --- agent API (X-Agent-Key) ---// requireAgentKey authenticates an agent the same way requireAPIKey

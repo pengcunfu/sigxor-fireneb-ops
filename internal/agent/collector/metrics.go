@@ -10,7 +10,7 @@ import (
 	"github.com/shirou/gopsutil/v4/mem"
 	"github.com/shirou/gopsutil/v4/net"
 
-	"databak/internal/agentproto"
+	"SigxorOperations/internal/agentproto"
 )
 
 // collectCPU returns overall CPU usage (%) and logical core count.

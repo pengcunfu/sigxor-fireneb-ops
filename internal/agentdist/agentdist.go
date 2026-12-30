@@ -1,6 +1,6 @@
 // Package agentdist embeds the agent binaries shipped with the desktop build.
 //
-// `make desktop` cross-compiles fireneb-ops-agent for linux/amd64 and
+// `make desktop` cross-compiles sigxor-ops-agent for linux/amd64 and
 // linux/arm64 into bin/ before the Wails build. At first start the desktop app
 // copies them into <data_dir>/updates, where the existing SSH installer and
 // the agent self-update endpoint already look for versioned binaries.
@@ -90,9 +90,9 @@ func readMarker(path string) []string {
 }
 
 // Names must stay in the form the update parser accepts:
-// fireneb-ops-agent-<version>-<os>-<arch>.
+// sigxor-ops-agent-<version>-<os>-<arch>.
 func isAgentBinary(name string) bool {
-	if !strings.HasPrefix(name, "fireneb-ops-agent-") {
+	if !strings.HasPrefix(name, "sigxor-ops-agent-") {
 		return false
 	}
 	return strings.Contains(name, "-linux-") || strings.HasSuffix(name, ".exe")

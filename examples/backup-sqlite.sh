@@ -2,7 +2,7 @@
 # 用 SQLite 在线备份 API 生成一致性快照，再 gzip 上传。
 #
 # 依赖：sqlite3、gzip、curl
-# 必填：DATABAK_URL、DATABAK_API_KEY、SQLITE_DB
+# 必填：SIGXOROPERATIONS_URL、SIGXOROPERATIONS_API_KEY、SQLITE_DB
 set -euo pipefail
 
 source "$(dirname "$0")/_common.sh"

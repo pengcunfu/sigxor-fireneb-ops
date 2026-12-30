@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# 上传 MySQL 逻辑备份到 databak。
+# 上传 MySQL 逻辑备份到 sigxoroperations。
 #
 # 依赖：mysqldump、gzip、curl
-# 必填：DATABAK_URL、DATABAK_API_KEY、MYSQL_DATABASE
+# 必填：SIGXOROPERATIONS_URL、SIGXOROPERATIONS_API_KEY、MYSQL_DATABASE
 # 可选：MYSQL_HOST(127.0.0.1)、MYSQL_PORT(3306)、MYSQL_USER(root)、
 #       MYSQL_PASSWORD、MYSQL_DEFAULTS_FILE（推荐用 ~/.my.cnf 避免密码进 ps）
 set -euo pipefail

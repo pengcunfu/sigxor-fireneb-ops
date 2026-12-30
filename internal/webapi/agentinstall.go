@@ -17,20 +17,24 @@ import (
 	"golang.org/x/crypto/ssh"
 	"gopkg.in/yaml.v3"
 
-	"databak/internal/sshutil"
+	"SigxorOperations/internal/sshutil"
 )
 
 // Agent install over SSH. The admin triggers it from a host's detail page;
 // the platform connects with the SSH credentials captured at creation, uploads
 // a binary from <data_dir>/updates, writes agent.yaml plus a systemd unit and
-// starts fireneb-ops-agent.
+// starts sigxor-ops-agent.
 const (
-	agentService   = "fireneb-ops-agent"
-	agentBinary    = "/usr/local/bin/" + agentService
-	agentConfigDir = "/etc/" + agentService
-	agentConfig    = agentConfigDir + "/agent.yaml"
-	agentUnit      = "/etc/systemd/system/" + agentService + ".service"
-	agentStateDir  = "/var/lib/" + agentService
+	agentService = "sigxor-ops-agent"
+	// legacyAgentService is the systemd service name used before the rename.
+	// It is disabled during install so it does not keep reporting alongside
+	// the renamed service.
+	legacyAgentService = "fireneb-ops-agent"
+	agentBinary        = "/usr/local/bin/" + agentService
+	agentConfigDir     = "/etc/" + agentService
+	agentConfig        = agentConfigDir + "/agent.yaml"
+	agentUnit          = "/etc/systemd/system/" + agentService + ".service"
+	agentStateDir      = "/var/lib/" + agentService
 )
 
 type installStep struct {
@@ -217,7 +221,7 @@ func (s *Server) installAgent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Upload to a staging path and rename into place. The old agent may still
-	// be running from /usr/local/bin/fireneb-ops-agent; writing that path
+	// be running from /usr/local/bin/sigxor-ops-agent; writing that path
 	// directly fails with ETXTBSY on Linux, while rename replaces the inode
 	// and lets systemd restart pick up the new binary.
 	staging := agentBinary + ".new"
@@ -262,6 +266,11 @@ func (s *Server) installAgent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	steps = append(steps, installStep{Step: "写入 systemd 服务", OK: true, Detail: agentUnit})
+
+	// Best-effort cleanup of the pre-rename service (BRAND-08).
+	_, _ = runner.runPrivileged(fmt.Sprintf(
+		"systemctl disable --now %s 2>/dev/null || true; rm -f /etc/systemd/system/%s.service",
+		legacyAgentService, legacyAgentService))
 
 	out, err := runner.runPrivileged(fmt.Sprintf(
 		"systemctl daemon-reload && systemctl enable %s && systemctl restart %s", agentService, agentService))
@@ -449,7 +458,7 @@ func truncateOutput(s string) string {
 
 func agentUnitContents() string {
 	return `[Unit]
-Description=SigXorOps Agent
+Description=SigxorOperations Agent
 After=network-online.target
 Wants=network-online.target
 

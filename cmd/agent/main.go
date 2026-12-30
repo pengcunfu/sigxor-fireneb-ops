@@ -1,4 +1,4 @@
-// Command agent runs the monitoring agent for the SigXorOps 燧岚运维台 platform: it
+// Command agent runs the monitoring agent for the SigxorOperations 燧岚运维 platform: it
 // collects local system metrics and POSTs them to the server on a fixed
 // interval. Configure it with a YAML file (see agent.example.yaml):
 //
@@ -25,8 +25,8 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"databak/internal/agent/collector"
-	"databak/internal/agentproto"
+	"SigxorOperations/internal/agent/collector"
+	"SigxorOperations/internal/agentproto"
 )
 
 // version is stamped at build time via -ldflags "-X main.version=...".
@@ -232,7 +232,7 @@ func runSelfUpdate(cfg *agentConfig, log *slog.Logger) error {
 	if err := os.Rename(tmp, exePath); err != nil {
 		return fmt.Errorf("install: %w", err)
 	}
-	log.Info("更新完成，请重启 agent 服务（systemctl restart fireneb-ops-agent / sc.exe start fireneb-ops-agent）",
+	log.Info("更新完成，请重启 agent 服务（systemctl restart sigxor-ops-agent / sc.exe start sigxor-ops-agent）",
 		"version", avail.Version)
 	return nil
 }

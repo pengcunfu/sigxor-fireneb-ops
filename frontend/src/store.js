@@ -3,7 +3,7 @@ import { session, setSession, setSiteName } from './session'
 
 export const store = session
 
-const DESKTOP_SECRET_KEY = 'databak_desktop_secret'
+const DESKTOP_SECRET_KEY = 'sigxoroperations_desktop_secret'
 
 let appsPromise = null
 

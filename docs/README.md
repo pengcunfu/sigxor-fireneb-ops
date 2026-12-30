@@ -1,6 +1,6 @@
-# SigXorOps 燧岚运维台 文档
+# SigxorOperations 燧岚运维 文档
 
-SigXorOps 燧岚运维台（Wails 桌面版）是一个用 Go 编写的桌面一体化运维平台：**数据备份 · 服务器监控 · 软件授权验证**。SQLite 只保存元数据，备份文件写入腾讯云 COS（本地目录用于开发调试），内置 Vue 管理后台与开放 API。
+SigxorOperations 燧岚运维（Wails 桌面版）是一个用 Go 编写的桌面一体化运维平台：**数据备份 · 服务器监控 · 软件授权验证**。SQLite 只保存元数据，备份文件写入腾讯云 COS（本地目录用于开发调试），内置 Vue 管理后台与开放 API。
 
 ## 快速导航
 
@@ -26,7 +26,7 @@ SigXorOps 燧岚运维台（Wails 桌面版）是一个用 Go 编写的桌面一
 
 **方式一：后台一键安装（Linux systemd）**
 
-先在「设置」页的「Agent 安装包」上传对应平台的 agent 二进制（或调用 `/api/updates`），然后在服务器详情页点「通过 SSH 安装 Agent」。平台会用登记的 SSH 凭据登录目标机，上传二进制、写入 `/etc/fireneb-ops-agent/agent.yaml` 与 `fireneb-ops-agent.service`，并执行 `systemctl enable` 与 `restart`。要求目标机为 Linux + systemd，SSH 用户为 root 或具备免密 sudo。
+先在「设置」页的「Agent 安装包」上传对应平台的 agent 二进制（或调用 `/api/updates`），然后在服务器详情页点「通过 SSH 安装 Agent」。平台会用登记的 SSH 凭据登录目标机，上传二进制、写入 `/etc/sigxor-ops-agent/agent.yaml` 与 `sigxor-ops-agent.service`，并执行 `systemctl enable` 与 `restart`。要求目标机为 Linux + systemd，SSH 用户为 root 或具备免密 sudo。
 
 安装完成后可在服务器详情页或列表页点「终端」直接打开 SSH 会话。
 
@@ -34,7 +34,7 @@ SigXorOps 燧岚运维台（Wails 桌面版）是一个用 Go 编写的桌面一
 
 ```bash
 # 1. 分发 agent（make agent-dist 产物在 dist/ 下）
-#    Windows: fireneb-ops-agent-<版本>-windows-amd64.exe  Linux: fireneb-ops-agent-<版本>-linux-amd64
+#    Windows: sigxor-ops-agent-<版本>-windows-amd64.exe  Linux: sigxor-ops-agent-<版本>-linux-amd64
 
 # 2. 写配置（参见仓库 agent.example.yaml）
 cat > agent.yaml <<'EOF'
@@ -47,10 +47,10 @@ process_top_n: 10
 EOF
 
 # 3. 运行（普通用户即可，无需管理员）
-./fireneb-ops-agent -c agent.yaml
+./sigxor-ops-agent -c agent.yaml
 
 # Windows 注册为服务（管理员）：
-sc.exe create fireneb-ops-agent binPath= "C:\smon\fireneb-ops-agent.exe -c C:\smon\agent.yaml" start= auto
+sc.exe create sigxor-ops-agent binPath= "C:\smon\sigxor-ops-agent.exe -c C:\smon\agent.yaml" start= auto
 
 # Linux 注册为服务：参见仓库 deploy/agent.service
 ```
@@ -59,13 +59,13 @@ agent 首次运行会在配置同目录生成 `agent.id` 机器指纹，跨重�
 
 ### Agent 自更新
 
-在桌面版分发新版本（文件名必须符合 `fireneb-ops-agent-<版本>-<os>-<arch>[.exe]`，旧 `smon-agent-` 前缀仍兼容：
+在桌面版分发新版本（文件名必须符合 `sigxor-ops-agent-<版本>-<os>-<arch>[.exe]`，旧 `smon-agent-` 前缀仍兼容：
 
 ```bash
 # 上传新版本（管理员 JWT，BASE_URL 为桌面版本地 HTTP 服务地址）
 curl -X POST "$BASE_URL/api/updates" \
   -H "Authorization: Bearer $TOKEN" \
-  -F "file=@dist/fireneb-ops-agent-1.1.0-windows-amd64.exe"
+  -F "file=@dist/sigxor-ops-agent-1.1.0-windows-amd64.exe"
 
 # 查看已分发版本 / 删除
 curl "$BASE_URL/api/updates" -H "Authorization: Bearer $TOKEN"
@@ -74,8 +74,8 @@ curl "$BASE_URL/api/updates" -H "Authorization: Bearer $TOKEN"
 在各台服务器上执行自更新（用 agent key 向平台检查并下载新版本，替换自身二进制）：
 
 ```bash
-./fireneb-ops-agent -c agent.yaml -update
-# 更新完成后重启服务：systemctl restart fireneb-ops-agent（Windows: sc.exe start fireneb-ops-agent）
+./sigxor-ops-agent -c agent.yaml -update
+# 更新完成后重启服务：systemctl restart sigxor-ops-agent（Windows: sc.exe start sigxor-ops-agent）
 ```
 
 Windows 下替换采用「改名旧 exe → 写入新 exe」方式，残留的 `.old` 文件会在下次启动时自动清理。
@@ -103,13 +103,13 @@ curl -X POST "$BASE_URL/api/v1/licenses/activate" \
 ## 接入流程（备份）
 
 1. 打开后台，在「应用」页新建应用。
-2. 在应用详情页新建 API 密钥，复制只显示一次的 `dbk_...`。
+2. 在应用详情页新建 API 密钥，复制只显示一次的 `sxo_...`。
 3. 在目标服务器上调用开放 API 上传备份：
 
 ```bash
 # 1) 申请直传地址（COS 后端）
-curl -sS -X POST "$DATABAK_URL/api/v1/backups/presign" \
-  -H "X-API-Key: $DATABAK_API_KEY" \
+curl -sS -X POST "$SIGXOROPERATIONS_URL/api/v1/backups/presign" \
+  -H "X-API-Key: $SIGXOROPERATIONS_API_KEY" \
   -H 'Content-Type: application/json' \
   -d "{\"filename\":\"order.sql.gz\",\"kind\":\"mysql_dump\",\"size\":$(stat -c%s order.sql.gz)}"
 
@@ -123,8 +123,8 @@ curl -sS -X POST "$DATABAK_URL/api/v1/backups/presign" \
 4. 可选：定时上报心跳：
 
 ```bash
-curl -X POST "$DATABAK_URL/api/v1/heartbeat" \
-  -H "X-API-Key: $DATABAK_API_KEY" \
+curl -X POST "$SIGXOROPERATIONS_URL/api/v1/heartbeat" \
+  -H "X-API-Key: $SIGXOROPERATIONS_API_KEY" \
   -H 'Content-Type: application/json' \
   -d '{"instance":"web-1","status":"ok","version":"1.2.3"}'
 ```
@@ -132,17 +132,17 @@ curl -X POST "$DATABAK_URL/api/v1/heartbeat" \
 ## 运行桌面版
 
 ```bash
-make pc       # 开发模式：wails dev，Go 热重载 + DevTools
-make desktop  # 正式构建，产物：build/bin/fireneb-ops.exe
+make run      # 开发模式：wails dev，Go 热重载 + DevTools
+make build    # 正式构建，产物：build/bin/SigxorOperations.exe
 ```
 
-桌面版启动后自动进入控制台，不需要登录界面。数据目录默认在系统用户配置目录下的 `FirenebOps/data`（Windows 为 `%APPDATA%\FirenebOps\data`），可用 `-data-dir` 或 `DATABAK_DATA_DIR` 覆盖。
+桌面版启动后自动进入控制台，不需要登录界面。数据目录默认在系统用户配置目录下的 `SigxorOperations/data`（Windows 为 `%APPDATA%\SigxorOperations\data`），可用 `-data-dir` 或 `SIGXOROPERATIONS_DATA_DIR` 覆盖。
 
 前端与 agent 构建：
 
 ```bash
-make build-web        # 构建 frontend/dist，随后 make desktop / make pc 会把新前端嵌入桌面程序
-make agent            # 构建 bin/fireneb-ops-agent（本机平台）
+make build-web        # 构建 frontend/dist，随后 make build / make run 会把新前端嵌入桌面程序
+make agent            # 构建 bin/sigxor-ops-agent（本机平台）
 make agent-dist       # 交叉编译 agent（windows/linux/darwin）
 ```
 
@@ -170,7 +170,7 @@ examples/               各数据库的备份接入脚本
 
 ## 安全提示
 
-- 管理 API 使用 JWT，桌面版启动时自动签发本地会话；API Key 与 Agent Key 只存 SHA-256 且前缀隔离（`dbk_` / `agk_`）；登录密码使用 bcrypt；登录连续失败 5 次锁定 15 分钟。
+- 管理 API 使用 JWT，桌面版启动时自动签发本地会话；API Key 与 Agent Key 只存 SHA-256 且前缀隔离（`sxo_` / `agk_`）；登录密码使用 bcrypt；登录连续失败 5 次锁定 15 分钟。
 - 授权验证端点公开但按 IP 限流；正式对外建议把授权绑定到应用并要求 `app_key`。
 - 下载直链使用短期预签名；存储桶保持私有，不要打开公有读。
 - 备份内容未在应用层加密；敏感数据请启用 COS 服务端加密（AES256），或在脚本中自行加密。

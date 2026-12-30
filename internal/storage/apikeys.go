@@ -12,7 +12,7 @@ import (
 )
 
 // APIKeyPrefix is the visible prefix of every issued key.
-const APIKeyPrefix = "dbk_"
+const APIKeyPrefix = "sxo_"
 
 type APIKeyStore struct{ db *gorm.DB }
 

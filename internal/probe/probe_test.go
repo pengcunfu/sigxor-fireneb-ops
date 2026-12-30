@@ -9,7 +9,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"databak/internal/storage"
+	"SigxorOperations/internal/storage"
 )
 
 func TestHTTPCheck(t *testing.T) {

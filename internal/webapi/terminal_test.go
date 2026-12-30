@@ -33,7 +33,7 @@ func TestHostTerminalWebSocket(t *testing.T) {
 		t.Fatalf("terminal without session = %v, %v", resp, err)
 	}
 
-	header := http.Header{"Cookie": {"dbk_token=" + token}}
+	header := http.Header{"Cookie": {"sxo_token=" + token}}
 	conn, resp, err := dialer.Dial(wsURL, header)
 	if err != nil {
 		t.Fatalf("dial: %v (status %v)", err, resp)

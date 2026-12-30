@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"databak/internal/storage"
+	"SigxorOperations/internal/storage"
 )
 
 // Outcome is the result of one check.
@@ -179,7 +179,7 @@ func (r *Runner) checkHTTP(ctx context.Context, p *storage.Probe) Outcome {
 	if err != nil {
 		return Outcome{Error: truncate(err.Error())}
 	}
-	req.Header.Set("User-Agent", "databak-probe/1")
+	req.Header.Set("User-Agent", "sigxoroperations-probe/1")
 	resp, err := r.client.Do(req)
 	if err != nil {
 		return Outcome{Error: truncate(err.Error())}

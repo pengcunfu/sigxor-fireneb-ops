@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"databak/internal/blob"
-	"databak/internal/storage"
+	"SigxorOperations/internal/blob"
+	"SigxorOperations/internal/storage"
 )
 
 func (s *Server) listBackups(w http.ResponseWriter, r *http.Request) {
@@ -156,7 +156,7 @@ func (s *Server) adminComplete(w http.ResponseWriter, r *http.Request) {
 }
 
 // maxDirectUploadBytes caps a single presigned PUT. COS simple upload tops out
-// at 5 GiB; larger objects would need multipart upload, which databak does not
+// at 5 GiB; larger objects would need multipart upload, which sigxoroperations does not
 // broker.
 const maxDirectUploadBytes = 5 << 30
 
@@ -166,7 +166,7 @@ func (s *Server) directUploadLimit() int64 {
 	return min(s.maxUploadBytes(), int64(maxDirectUploadBytes))
 }
 
-// presignBackup starts a direct upload: databak picks the object key and signs
+// presignBackup starts a direct upload: sigxoroperations picks the object key and signs
 // a PUT URL, so the payload goes from the client to storage without passing
 // through this process.
 func (s *Server) presignBackup(w http.ResponseWriter, r *http.Request, app *storage.App) {
@@ -252,7 +252,7 @@ func (s *Server) presignBackup(w http.ResponseWriter, r *http.Request, app *stor
 
 // completeBackup verifies that the object exists and matches the declared size,
 // then turns the pending session into a backup row. A HEAD request is the only
-// network traffic, so the payload still never reaches databak.
+// network traffic, so the payload still never reaches sigxoroperations.
 func (s *Server) completeBackup(w http.ResponseWriter, r *http.Request, appID *uint) {
 	var req completeRequest
 	if err := decodeJSON(r, &req); err != nil {

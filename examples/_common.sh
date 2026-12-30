@@ -4,9 +4,9 @@
 
 set -euo pipefail
 
-: "${DATABAK_URL:?请设置 DATABAK_URL，例如 https://bak.example.com}"
-: "${DATABAK_API_KEY:?请设置 DATABAK_API_KEY（dbk_...）}"
-DATABAK_URL="${DATABAK_URL%/}"
+: "${SIGXOROPERATIONS_URL:?请设置 SIGXOROPERATIONS_URL，例如 https://bak.example.com}"
+: "${SIGXOROPERATIONS_API_KEY:?请设置 SIGXOROPERATIONS_API_KEY（sxo_...）}"
+SIGXOROPERATIONS_URL="${SIGXOROPERATIONS_URL%/}"
 
 # json_escape "a\"b" -> a\"b
 json_escape() {
@@ -48,8 +48,8 @@ upload_direct() {
     "$(json_escape "$note")" \
     "$metadata")
 
-  out=$(curl -sS -w $'\n%{http_code}' -X POST "$DATABAK_URL/api/v1/backups/presign" \
-    -H "X-API-Key: $DATABAK_API_KEY" \
+  out=$(curl -sS -w $'\n%{http_code}' -X POST "$SIGXOROPERATIONS_URL/api/v1/backups/presign" \
+    -H "X-API-Key: $SIGXOROPERATIONS_API_KEY" \
     -H 'Content-Type: application/json' \
     -d "$payload") || {
     echo "请求直传地址失败" >&2
@@ -87,8 +87,8 @@ upload_direct() {
     echo "直传对象存储失败，请检查网络与桶权限" >&2
     return 1
   fi
-  if ! curl -fsS --retry 3 --retry-delay 5 -X POST "$DATABAK_URL/api/v1/backups/complete" \
-      -H "X-API-Key: $DATABAK_API_KEY" \
+  if ! curl -fsS --retry 3 --retry-delay 5 -X POST "$SIGXOROPERATIONS_URL/api/v1/backups/complete" \
+      -H "X-API-Key: $SIGXOROPERATIONS_API_KEY" \
       -H 'Content-Type: application/json' \
       -d "{\"key\":\"$(json_escape "$key")\"}"; then
     echo "确认直传失败" >&2
@@ -129,8 +129,8 @@ upload_backup() {
   [[ -n "$note" ]] && fields+=(-F "note=$note")
   [[ -n "$metadata" ]] && fields+=(-F "metadata=$metadata")
   curl -fsS --retry 3 --retry-delay 5 \
-    -X POST "$DATABAK_URL/api/v1/backups" \
-    -H "X-API-Key: $DATABAK_API_KEY" \
+    -X POST "$SIGXOROPERATIONS_URL/api/v1/backups" \
+    -H "X-API-Key: $SIGXOROPERATIONS_API_KEY" \
     "${fields[@]}" \
     -F "file=@$file"
   echo

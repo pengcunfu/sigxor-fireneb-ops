@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"databak/internal/blob"
-	"databak/internal/storage"
+	"SigxorOperations/internal/blob"
+	"SigxorOperations/internal/storage"
 )
 
 type fakeBackend struct {

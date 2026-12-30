@@ -10,7 +10,7 @@ import (
 	"golang.org/x/sys/windows/svc"
 	"golang.org/x/sys/windows/svc/mgr"
 
-	"databak/internal/agentproto"
+	"SigxorOperations/internal/agentproto"
 )
 
 // collectServices reads Windows service states. Only the minimum read

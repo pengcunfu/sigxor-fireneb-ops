@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"databak/internal/storage"
+	"SigxorOperations/internal/storage"
 )
 
 func testSettings(t *testing.T) *storage.SettingStore {
@@ -28,7 +28,7 @@ func TestDefaultsAndRoundTrip(t *testing.T) {
 	if got.Backend != "local" || got.LocalDir != filepath.Join(dir, "blobs") {
 		t.Fatalf("read = %+v", got)
 	}
-	if got.COS.Region != "ap-guangzhou" || got.COS.Prefix != "databak/" || got.COS.PresignTTLSeconds != 300 {
+	if got.COS.Region != "ap-guangzhou" || got.COS.Prefix != "SigxorOperations/" || got.COS.PresignTTLSeconds != 300 {
 		t.Fatalf("cos defaults = %+v", got.COS)
 	}
 
@@ -37,7 +37,7 @@ func TestDefaultsAndRoundTrip(t *testing.T) {
 		COS: COS{
 			SecretID:          "AKIDtest",
 			SecretKey:         "secret",
-			Bucket:            "databak-1250000000",
+			Bucket:            "sigxoroperations-1250000000",
 			Region:            "ap-guangzhou",
 			Prefix:            "backup/",
 			SSE:               "AES256",

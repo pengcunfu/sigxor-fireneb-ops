@@ -179,7 +179,7 @@ func TestInstallAgentOverSSH(t *testing.T) {
 	if err := os.MkdirAll(updatesDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	const binaryName = "fireneb-ops-agent-1.0.0-linux-amd64"
+	const binaryName = "sigxor-ops-agent-1.0.0-linux-amd64"
 	if err := os.WriteFile(filepath.Join(updatesDir, binaryName), []byte("FAKEBIN"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -199,7 +199,7 @@ func TestInstallAgentOverSSH(t *testing.T) {
 	if status != 200 || res["ok"] != true {
 		t.Fatalf("install: %d %v", status, res)
 	}
-	if res["filename"] != binaryName || res["service"] != "fireneb-ops-agent" {
+	if res["filename"] != binaryName || res["service"] != "sigxor-ops-agent" {
 		t.Fatalf("install result = %v", res)
 	}
 	steps, _ := res["steps"].([]any)
@@ -207,17 +207,17 @@ func TestInstallAgentOverSSH(t *testing.T) {
 		t.Fatalf("steps = %v", res["steps"])
 	}
 
-	if got := fake.file("/usr/local/bin/fireneb-ops-agent"); got != "FAKEBIN" {
+	if got := fake.file("/usr/local/bin/sigxor-ops-agent"); got != "FAKEBIN" {
 		t.Fatalf("binary = %q", got)
 	}
-	cfg := fake.file("/etc/fireneb-ops-agent/agent.yaml")
+	cfg := fake.file("/etc/sigxor-ops-agent/agent.yaml")
 	if !strings.Contains(cfg, "server_url: http://ops.example.com") ||
 		!strings.Contains(cfg, "agent_key: agk_") ||
-		!strings.Contains(cfg, "id_file: /var/lib/fireneb-ops-agent/agent.id") {
+		!strings.Contains(cfg, "id_file: /var/lib/sigxor-ops-agent/agent.id") {
 		t.Fatalf("agent.yaml = %q", cfg)
 	}
-	unit := fake.file("/etc/systemd/system/fireneb-ops-agent.service")
-	if !strings.Contains(unit, "ExecStart=/usr/local/bin/fireneb-ops-agent -c /etc/fireneb-ops-agent/agent.yaml") {
+	unit := fake.file("/etc/systemd/system/sigxor-ops-agent.service")
+	if !strings.Contains(unit, "ExecStart=/usr/local/bin/sigxor-ops-agent -c /etc/sigxor-ops-agent/agent.yaml") {
 		t.Fatalf("unit = %q", unit)
 	}
 

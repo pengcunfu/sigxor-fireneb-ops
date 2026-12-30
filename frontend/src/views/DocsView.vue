@@ -86,7 +86,7 @@ const marked = new Marked(
 const page = computed(() => route.meta.page || 'README.md')
 const pageTitle = computed(() => {
   if (page.value === 'API.md') return 'API 文档'
-  return '燧岚运维台 文档'
+  return '燧岚运维 文档'
 })
 const pageDesc = computed(() => {
   if (page.value === 'API.md') return '开放 API 与管理 API 的字段、错误码与接入示例。'

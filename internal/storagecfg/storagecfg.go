@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"databak/internal/blob"
-	"databak/internal/storage"
+	"SigxorOperations/internal/blob"
+	"SigxorOperations/internal/storage"
 )
 
 // Setting keys. They are stored in the same settings table as other runtime
@@ -62,7 +62,7 @@ func Defaults(dataDir string) map[string]string {
 		KeyCOSBucket:       "",
 		KeyCOSRegion:       "ap-guangzhou",
 		KeyCOSEndpoint:     "",
-		KeyCOSPrefix:       "databak/",
+		KeyCOSPrefix:       "SigxorOperations/",
 		KeyCOSSSE:          "",
 		KeyCOSStorageClass: "",
 		KeyCOSPresignTTL:   "300",
@@ -96,7 +96,7 @@ func rawSettings(s *storage.SettingStore, dataDir string) Settings {
 			Bucket:            strings.TrimSpace(s.GetDefault(KeyCOSBucket, "")),
 			Region:            strings.TrimSpace(s.GetDefault(KeyCOSRegion, "ap-guangzhou")),
 			Endpoint:          strings.TrimSpace(s.GetDefault(KeyCOSEndpoint, "")),
-			Prefix:            strings.TrimSpace(s.GetDefault(KeyCOSPrefix, "databak/")),
+			Prefix:            strings.TrimSpace(s.GetDefault(KeyCOSPrefix, "SigxorOperations/")),
 			SSE:               strings.ToUpper(strings.TrimSpace(s.GetDefault(KeyCOSSSE, ""))),
 			StorageClass:      strings.ToUpper(strings.TrimSpace(s.GetDefault(KeyCOSStorageClass, ""))),
 			PresignTTLSeconds: ttl,

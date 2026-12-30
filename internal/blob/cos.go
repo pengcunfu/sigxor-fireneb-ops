@@ -59,7 +59,7 @@ func NewCOS(cfg COSConfig, tempDir string) (*COS, error) {
 		ttl = time.Hour
 	}
 	if strings.TrimSpace(tempDir) == "" {
-		tempDir = filepath.Join(os.TempDir(), "databak")
+		tempDir = filepath.Join(os.TempDir(), "sigxoroperations")
 	}
 	if err := os.MkdirAll(tempDir, 0o755); err != nil {
 		return nil, fmt.Errorf("blob: create cos temp dir: %w", err)

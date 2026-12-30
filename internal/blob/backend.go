@@ -39,7 +39,7 @@ type BackendInfo struct {
 }
 
 // PresignedUpload describes a client-side upload: the client sends the bytes
-// straight to the storage provider, so payload traffic never touches databak.
+// straight to the storage provider, so payload traffic never touches sigxoroperations.
 type PresignedUpload struct {
 	Method    string            `json:"method"`
 	URL       string            `json:"url"`
@@ -61,8 +61,8 @@ var (
 )
 
 // DirectBackend is implemented by backends that can hand the client a signed
-// upload URL. databak generates the object key, the client writes the bytes,
-// and databak only records metadata after a HEAD confirms the object exists.
+// upload URL. sigxoroperations generates the object key, the client writes the bytes,
+// and sigxoroperations only records metadata after a HEAD confirms the object exists.
 type DirectBackend interface {
 	NewKey(appID uint) (string, error)
 	PresignPut(ctx context.Context, key string, ttl time.Duration) (PresignedUpload, error)

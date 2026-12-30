@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 定时上报心跳；可选检查本地健康 URL，失败时上报 status=error。
 #
-# 必填：DATABAK_URL、DATABAK_API_KEY
+# 必填：SIGXOROPERATIONS_URL、SIGXOROPERATIONS_API_KEY
 # 可选：INSTANCE（默认 hostname）、INTERVAL（默认 60 秒）、HEALTH_URL
 set -euo pipefail
 
@@ -32,8 +32,8 @@ while true; do
     "$(json_escape "$message")")"
 
   if ! curl -fsS --retry 2 --retry-delay 3 \
-    -X POST "$DATABAK_URL/api/v1/heartbeat" \
-    -H "X-API-Key: $DATABAK_API_KEY" \
+    -X POST "$SIGXOROPERATIONS_URL/api/v1/heartbeat" \
+    -H "X-API-Key: $SIGXOROPERATIONS_API_KEY" \
     -H 'Content-Type: application/json' \
     -d "$payload" >/dev/null; then
     echo "heartbeat failed at $(date -Is)" >&2

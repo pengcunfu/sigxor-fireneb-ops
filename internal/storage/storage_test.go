@@ -71,7 +71,7 @@ func TestAppsAndAPIKeys(t *testing.T) {
 	if err != nil || gotApp.ID != app.ID {
 		t.Fatalf("Authenticate = %+v, %v", gotApp, err)
 	}
-	if _, _, err := keys.Authenticate("dbk_deadbeef"); !errors.Is(err, ErrNotFound) {
+	if _, _, err := keys.Authenticate("sxo_deadbeef"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("bad key err = %v", err)
 	}
 

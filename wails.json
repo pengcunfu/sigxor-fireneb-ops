@@ -1,19 +1,19 @@
 {
   "$schema": "https://wails.io/schemas/config.v2.json",
-  "name": "fireneb-ops",
-  "outputfilename": "fireneb-ops",
+  "name": "SigxorOperations",
+  "outputfilename": "SigxorOperations",
   "frontend:dir": "frontend",
   "frontend:install": "npm install",
   "frontend:build": "npm run build",
   "author": {
-    "name": "SigXorOps",
+    "name": "SigxorOperations",
     "email": ""
   },
   "info": {
-    "companyName": "SigXorOps",
-    "productName": "燧岚运维台",
+    "companyName": "SigxorOperations",
+    "productName": "燧岚运维",
     "productVersion": "0.2.0",
-    "copyright": "Copyright © 2026 SigXorOps",
-    "comments": "SigXorOps desktop"
+    "copyright": "Copyright 2026 pengcunfu",
+    "comments": "SigxorOperations desktop"
   }
 }

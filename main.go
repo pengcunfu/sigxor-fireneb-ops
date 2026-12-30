@@ -1,6 +1,6 @@
 //go:build desktop || dev
 
-// Command fireneb-ops wraps the SigXorOps platform in a native Wails window.
+// Command SigxorOperations wraps the SigxorOperations platform in a native Wails window.
 //
 // The platform still runs as a normal local HTTP server (bound to 127.0.0.1 on
 // an ephemeral port); the WebView is redirected to that origin so every
@@ -30,8 +30,9 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 
-	"databak/internal/app"
-	"databak/internal/config"
+	"SigxorOperations/internal/app"
+	"SigxorOperations/internal/config"
+	"SigxorOperations/internal/datadir"
 )
 
 // version is stamped at build time via -ldflags "-X main.version=...".
@@ -41,7 +42,12 @@ func main() {
 	dataDirFlag := flag.String("data-dir", "", "override the desktop data directory")
 	flag.Parse()
 
-	dataDir := resolveDataDir(*dataDirFlag)
+	dataDir := datadir.Resolve(*dataDirFlag)
+	// First start after the rename imports the previous data directory
+	// read-only; failures never block startup.
+	if err := datadir.ImportLegacy(dataDir); err != nil {
+		slog.Warn("import legacy data directory", "err", err)
+	}
 	closeLog, err := setupLogging(dataDir)
 	if err != nil {
 		// Without logging there is nowhere sensible to report the failure, but
@@ -54,7 +60,7 @@ func main() {
 	cfg := config.Defaults()
 	cfg.Listen = chooseListenAddr(dataDir)
 	cfg.DataDir = dataDir
-	cfg.DBPath = filepath.Join(dataDir, "databak.db")
+	cfg.DBPath = filepath.Join(dataDir, datadir.DBFile)
 	cfg.LogLevel = "info"
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -85,7 +91,7 @@ func main() {
 	handler := bootstrapHandler(inst, startErr, dataDir, desktopSecret)
 
 	err = wails.Run(&options.App{
-		Title:            "燧岚运维台",
+		Title:            "燧岚运维",
 		Width:            1280,
 		Height:           760,
 		MinWidth:         1024,
@@ -125,21 +131,6 @@ func randomDesktopSecret() string {
 		return ""
 	}
 	return hex.EncodeToString(buf)
-}
-
-// resolveDataDir keeps desktop state out of the installation directory.
-func resolveDataDir(explicit string) string {
-	if explicit != "" {
-		return explicit
-	}
-	if v := os.Getenv("DATABAK_DATA_DIR"); v != "" {
-		return v
-	}
-	base, err := os.UserConfigDir()
-	if err != nil || base == "" {
-		return "./data"
-	}
-	return filepath.Join(base, "FirenebOps", "data")
 }
 
 // chooseListenAddr keeps the WebView origin stable across launches.
@@ -187,14 +178,14 @@ func loopbackPortFree(port int) bool {
 	return true
 }
 
-// setupLogging mirrors logs to %APPDATA%\FirenebOps\data\logs. A GUI build has
+// setupLogging mirrors logs to %APPDATA%\SigxorOperations\data\logs. A GUI build has
 // no console, so the file is the only way to diagnose startup problems.
 func setupLogging(dataDir string) (func(), error) {
 	logDir := filepath.Join(dataDir, "logs")
 	if err := os.MkdirAll(logDir, 0o755); err != nil {
 		return nil, err
 	}
-	f, err := os.OpenFile(filepath.Join(logDir, "fireneb-ops.log"),
+	f, err := os.OpenFile(filepath.Join(logDir, "sigxor-operations.log"),
 		os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
 	if err != nil {
 		return nil, err
@@ -260,7 +251,7 @@ func splashPage(dest, desktopSecret string) string {
 <head>
 <meta charset="utf-8">
 <meta http-equiv="refresh" content="0;url=` + escaped + `">
-<title>燧岚运维台</title>
+<title>燧岚运维</title>
 <style>
   html,body{height:100%;margin:0}
   body{display:grid;place-items:center;background:#f4f6fa;color:#0f172a;
@@ -280,7 +271,7 @@ func splashPage(dest, desktopSecret string) string {
 <body>
   <div class="wrap">
     <div class="logo">db</div>
-    <div class="title">燧岚运维台</div>
+    <div class="title">燧岚运维</div>
     <div class="hint">正在启动本地服务…</div>
     <div class="bar"><i></i></div>
   </div>
@@ -294,12 +285,12 @@ func errorPage(err error, dataDir string) string {
 	if err != nil {
 		msg = err.Error()
 	}
-	logPath := filepath.Join(dataDir, "logs", "fireneb-ops.log")
+	logPath := filepath.Join(dataDir, "logs", "sigxor-operations.log")
 	return `<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>启动失败 · 燧岚运维台</title>
+<title>启动失败 · 燧岚运维</title>
 <style>
   html,body{height:100%;margin:0}
   body{display:grid;place-items:center;background:#f4f6fa;color:#0f172a;

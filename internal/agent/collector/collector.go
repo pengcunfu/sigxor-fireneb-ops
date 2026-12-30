@@ -15,7 +15,7 @@ import (
 	"github.com/shirou/gopsutil/v4/host"
 	"github.com/shirou/gopsutil/v4/net"
 
-	"databak/internal/agentproto"
+	"SigxorOperations/internal/agentproto"
 )
 
 // Reporter sends one report to the server.

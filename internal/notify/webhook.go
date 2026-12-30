@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"databak/internal/storage"
+	"SigxorOperations/internal/storage"
 )
 
 // Notifier polls unnotified events and delivers them as JSON.
@@ -115,7 +115,7 @@ func (n *Notifier) send(url string, ev storage.Event) error {
 			Message:   ev.Message,
 			CreatedAt: ev.CreatedAt.UTC().Format(time.RFC3339),
 		},
-		Source: "databak",
+		Source: "sigxoroperations",
 	}
 	if ev.AppID != nil {
 		if app, err := n.Apps.GetByID(*ev.AppID); err == nil {
@@ -131,7 +131,7 @@ func (n *Notifier) send(url string, ev storage.Event) error {
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "databak-notifier/1")
+	req.Header.Set("User-Agent", "sigxoroperations-notifier/1")
 	resp, err := n.client.Do(req)
 	if err != nil {
 		return err

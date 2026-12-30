@@ -4,8 +4,8 @@
 
 ```bash
 chmod +x *.sh
-export DATABAK_URL="https://bak.example.com"
-export DATABAK_API_KEY="dbk_..."     # 后台应用详情页创建，只显示一次
+export SIGXOROPERATIONS_URL="https://bak.example.com"
+export SIGXOROPERATIONS_API_KEY="sxo_..."     # 后台应用详情页创建，只显示一次
 ```
 
 ## 上传方式
@@ -13,7 +13,7 @@ export DATABAK_API_KEY="dbk_..."     # 后台应用详情页创建，只显示�
 `_common.sh` 的 `upload_backup` 会先请求 `/api/v1/backups/presign`：
 
 - 平台使用 **腾讯云 COS**：返回预签名 PUT 地址，脚本把文件直接写入 COS，再由
-  `/api/v1/backups/complete` 确认。**备份流量不经过 databak 服务器**，适合低带宽服务器。
+  `/api/v1/backups/complete` 确认。**备份流量不经过 sigxoroperations 服务器**，适合低带宽服务器。
 - 平台使用**本地后端**：`presign` 返回 `501`，脚本自动回退到 multipart 上传。
 
 脚本只依赖 `bash`、`curl` 和 `sha256sum`（macOS 用 `shasum`）。直传模式下 SHA-256
@@ -33,24 +33,24 @@ export DATABAK_API_KEY="dbk_..."     # 后台应用详情页创建，只显示�
 
 ```cron
 # 每天 03:15 备份订单库
-15 3 * * * cd /opt/databak-scripts && MYSQL_DATABASE=order MYSQL_USER=backup ./backup-mysql.sh >> /var/log/databak-order.log 2>&1
+15 3 * * * cd /opt/sigxoroperations-scripts && MYSQL_DATABASE=order MYSQL_USER=backup ./backup-mysql.sh >> /var/log/sigxoroperations-order.log 2>&1
 
 # 每小时归档上传目录
-30 * * * * cd /opt/databak-scripts && BACKUP_PATH=/var/www/app/storage ./backup-dir.sh >> /var/log/databak-uploads.log 2>&1
+30 * * * * cd /opt/sigxoroperations-scripts && BACKUP_PATH=/var/www/app/storage ./backup-dir.sh >> /var/log/sigxoroperations-uploads.log 2>&1
 ```
 
 ## systemd 常驻心跳
 
 ```ini
 [Unit]
-Description=databak heartbeat
+Description=sigxoroperations heartbeat
 After=network-online.target
 
 [Service]
-Environment=DATABAK_URL=https://bak.example.com
-Environment=DATABAK_API_KEY=dbk_...
+Environment=SIGXOROPERATIONS_URL=https://bak.example.com
+Environment=SIGXOROPERATIONS_API_KEY=sxo_...
 Environment=HEALTH_URL=http://127.0.0.1:8080/health
-ExecStart=/opt/databak-scripts/heartbeat.sh
+ExecStart=/opt/sigxoroperations-scripts/heartbeat.sh
 Restart=always
 
 [Install]
@@ -62,9 +62,9 @@ WantedBy=multi-user.target
 下载是两条命令：
 
 ```bash
-curl -fL -H "X-API-Key: $DATABAK_API_KEY" \
+curl -fL -H "X-API-Key: $SIGXOROPERATIONS_API_KEY" \
   -o order.sql.gz \
-  "$DATABAK_URL/api/v1/backups/42/download"
+  "$SIGXOROPERATIONS_URL/api/v1/backups/42/download"
 
 # MySQL
 gunzip -c order.sql.gz | mysql order

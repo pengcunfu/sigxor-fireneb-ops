@@ -1,6 +1,6 @@
-# SigXorOps 燧岚运维台
+# SigxorOperations
 
-SigXorOps 燧岚运维台 — 数据备份 · 服务器监控 · 软件授权验证 一体化平台
+SigxorOperations（显示名「燧岚运维」）— 数据备份 · 服务器监控 · 软件授权验证 一体化平台
 
 一个用 Go 编写的 Wails 桌面版一体化运维平台，把分散在各台服务器上的**数据备份**、**服务器状态监控**（agent 采集）和**软件授权验证**集中到一处：
 SQLite 只保存元数据，备份文件写入腾讯云 COS（也支持本地目录开发调试），内置中文管理后台和开放 API。
@@ -16,7 +16,7 @@ SQLite 只保存元数据，备份文件写入腾讯云 COS（也支持本地目
   │  POST /api/v1/heartbeat (X-API-Key)
   ▼
 ┌─────────────────────────────────────────────────────────────┐
-│ SigXorOps 桌面版（Wails + 内嵌 Go 服务）                     │
+│ SigxorOperations 桌面版（Wails + 内嵌 Go 服务）                     │
 │                                                             │
 │  内嵌管理后台        /api/v1 开放 API        /api 管理 API    │
 │  探针调度器 ──HTTP/TCP──▶ 线上服务                           │
@@ -36,7 +36,7 @@ SQLite 只保存元数据，备份文件写入腾讯云 COS（也支持本地目
 - **备份管理**：按应用 / 类型 / 关键词 / 日期筛选，查看 SHA-256、下载、删除；按份数 + 天数自动清理。
 - **主动探活**：HTTP（状态码）/ TCP 端口定时探测，连续失败阈值、状态迁移、手动立即检查、历史结果。
 - **心跳上报**：应用定时上报实例状态，超时自动标记离线；恢复时产生事件。
-- **服务器监控**：agent 通过 WebSocket 长连接上报 CPU / 内存 / 负载 / 磁盘 / IO / 网卡 / Top 进程 / 系统服务；支持在后台通过 SSH 一键安装 `fireneb-ops-agent`（Linux + systemd），服务器详情页与列表可直接打开 SSH 终端。
+- **服务器监控**：agent 通过 WebSocket 长连接上报 CPU / 内存 / 负载 / 磁盘 / IO / 网卡 / Top 进程 / 系统服务；支持在后台通过 SSH 一键安装 `sigxor-ops-agent`（Linux + systemd），服务器详情页与列表可直接打开 SSH 终端。
 - **事件与通知**：探针异常 / 恢复、心跳超时 / 恢复、备份逾期统一记录，可确认；支持通用 JSON webhook。
 - **内嵌后台**：Vue 3 + Vite + Element Plus，构建产物随桌面程序发布；概览、应用、备份库、探针、事件、设置一应俱全。
 - **文档中心**：`/docs` 在线浏览 API 与 OpenAPI；Markdown 源文件在 `docs/`，构建后随桌面程序发布。
@@ -53,12 +53,21 @@ Go 1.24+ · 标准库 `net/http` · GORM + SQLite（纯 Go，无 CGO）· 腾讯
 Windows 需 WebView2 Runtime（Win11 自带）。
 
 ```bash
-make pc       # 开发模式：wails dev，Go 热重载 + DevTools
-make desktop  # 正式构建
-# 产物：build/bin/fireneb-ops.exe
+make run       # 开发模式：wails dev，Go 热重载 + DevTools
+make build     # 正式构建
+# 产物：build/bin/SigxorOperations.exe
+make publish   # 便携 zip（绿色版）-> publish/release/
+make package   # NSIS 安装包（需先安装 NSIS 3.x）
+# 产物：dist/installer/SigxorOperations-Setup-<版本>-win-x64.exe
 ```
 
-`make pc` 使用 `localhost:34117` 作为 Wails 开发服务器端口，避免与本机其他 Wails 项目冲突。
+安装包按当前用户安装到 `%LOCALAPPDATA%\Programs\SigxorOperations`，开始菜单目录为 `SigxorOperations`，
+其中只创建「燧岚运维.lnk」一个启动快捷方式（不再创建英文搜索别名）；不创建卸载快捷方式，卸载走 Windows
+「设置 > 应用」；桌面快捷方式为可选组件且默认不勾选。安装与卸载会清理旧别名（`Sigxor Ops` /
+`SigXor Ops`）、旧显示名「燧岚运维台」与旧标识 `SigxorOps` / `SigXorOps` / `fireneb-ops` 留下的
+开始菜单目录、快捷方式、桌面快捷方式、Run 值、卸载键与旧安装目录，并保留用户数据目录。
+
+`make run` 使用 `localhost:34117` 作为 Wails 开发服务器端口，避免与本机其他 Wails 项目冲突。
 修改前端后先执行 `make build-web`，再刷新桌面窗口。
 
 项目采用标准 Wails v2 结构：根目录的 `main.go`、`wails.json`、`build/` 与 `frontend/` 分别对应
@@ -72,15 +81,19 @@ Wails 入口、项目配置、构建资源和前端工程；`frontend/dist` 由 
 桌面版的工作方式：
 
 - 不需要把平台部署到服务器，直接在自己的电脑上运行桌面版即可：桌面版通过 SSH 登录服务器安装
-  `fireneb-ops-agent`，并保持一条 SSH 反向隧道，把服务器上 agent 通过 WebSocket 发到
+  `sigxor-ops-agent`，并保持一条 SSH 反向隧道，把服务器上 agent 通过 WebSocket 发到
   `127.0.0.1:18095` 的数据转发回本机，因此桌面电脑即使位于 NAT 后面也能收到监控数据。
 - 内嵌 HTTP 服务只监听 `127.0.0.1` 的随机端口，WebView 加载该地址；SPA 路由、下载和
   WebSocket SSH 终端与浏览器网页完全一致。
 - 本地端口首次启动后固定写入 `<数据目录>/listen_port` 并在后续启动复用，保证 WebView 的
   localStorage 来源稳定；管理员会话有效期 30 天，桌面版启动时自动建立会话，无需登录。
-- 数据目录：Windows `%APPDATA%\FirenebOps\data`，macOS `~/Library/Application Support/FirenebOps/data`，
-  Linux `~/.config/FirenebOps/data`；可用 `-data-dir` 或环境变量 `DATABAK_DATA_DIR` 覆盖。
-- 日志：`<数据目录>/logs/fireneb-ops.log`。
+- 数据目录：Windows `%APPDATA%\SigxorOperations\data`，macOS `~/Library/Application Support/SigxorOperations/data`，
+  Linux `~/.config/SigxorOperations/data`；可用 `-data-dir` 或环境变量 `SIGXOROPERATIONS_DATA_DIR` 覆盖。
+  首次启动会依次只读导入改名前的旧目录 `%APPDATA%\SigxorOps\data`、`%APPDATA%\SigXorOps\data`、
+  `%APPDATA%\FirenebOps\data` 与 `%APPDATA%\fireneb-ops\data`（旧数据库 `sigxor-ops.db` / `databak.db`
+  复制为 `sigxor-operations.db`，含 WAL/SHM/journal 伴随文件），幂等、只读、失败不阻塞启动，
+  不修改、不删除旧目录。
+- 日志：`<数据目录>/logs/sigxor-operations.log`。
 - 登记服务器时填写 SSH 密码或私钥；桌面版会持续维护到该服务器的 SSH 反向隧道，并在
   “服务器详情”页显示隧道状态（连接中 / 已连接 / 连接失败）。
 - 远程安装 agent 时会自动写入 `server_url: http://127.0.0.1:18095`，无需手工上传安装包
@@ -104,7 +117,7 @@ Wails 入口、项目配置、构建资源和前端工程；`frontend/dist` 由 
 
 ```bash
 make build-web  # npm ci + vite build，更新 frontend/dist
-make pc         # 重启桌面开发模式
+make run        # 重启桌面开发模式
 ```
 
 需要 Node.js 20+。
@@ -114,14 +127,14 @@ make pc         # 重启桌面开发模式
 agent 安装包会被桌面版内嵌并自动分发到远程服务器：
 
 ```bash
-make agent        # 构建 bin/fireneb-ops-agent（本机平台）
+make agent        # 构建 bin/sigxor-ops-agent（本机平台）
 make agent-dist   # 交叉编译 agent（windows/linux/darwin）
 ```
 
 ### 接入一个备份脚本
 
 1. 后台「应用」页新建应用（例如 `order-service`）。
-2. 应用详情页「新建密钥」，复制只显示一次的 `dbk_...`。
+2. 应用详情页「新建密钥」，复制只显示一次的 `sxo_...`。
 3. 在服务器上执行（完整示例见 `examples/`，`_common.sh` 会自动区分直传与本地 multipart）：
 
 ```bash
@@ -129,7 +142,7 @@ mysqldump --single-transaction --quick order_db | gzip > /tmp/order.sql.gz
 
 # 1) 申请直传地址（BASE_URL 为桌面版本地 HTTP 服务地址）
 curl -fsS -X POST "$BASE_URL/api/v1/backups/presign" \
-  -H "X-API-Key: $DATABAK_API_KEY" -H 'Content-Type: application/json' \
+  -H "X-API-Key: $SIGXOROPERATIONS_API_KEY" -H 'Content-Type: application/json' \
   -d "{\"filename\":\"order.sql.gz\",\"kind\":\"mysql_dump\",\"size\":$(stat -c%s /tmp/order.sql.gz),\"source\":\"$(hostname)\"}"
 
 # 2) 用返回的 url 与 headers 原样 PUT，文件直接写入 COS，不经过平台
@@ -140,7 +153,7 @@ curl -fsS -X PUT '<返回的 url>' \
 
 # 3) 确认完成
 curl -fsS -X POST "$BASE_URL/api/v1/backups/complete" \
-  -H "X-API-Key: $DATABAK_API_KEY" -H 'Content-Type: application/json' \
+  -H "X-API-Key: $SIGXOROPERATIONS_API_KEY" -H 'Content-Type: application/json' \
   -d '{"key":"<返回的 key>"}'
 ```
 
@@ -150,7 +163,7 @@ curl -fsS -X POST "$BASE_URL/api/v1/backups/complete" \
 
 ```bash
 curl -fsS -X POST "$BASE_URL/api/v1/heartbeat" \
-  -H "X-API-Key: $DATABAK_API_KEY" \
+  -H "X-API-Key: $SIGXOROPERATIONS_API_KEY" \
   -H 'Content-Type: application/json' \
   -d '{"instance":"web-1","status":"ok","version":"1.2.3"}'
 ```
@@ -161,14 +174,14 @@ curl -fsS -X POST "$BASE_URL/api/v1/heartbeat" \
 
 1. 登录后台，进入「设置 → 备份存储」。
 2. 后端选择「腾讯云 COS」。
-3. 填写 SecretId、SecretKey、存储桶（需带 APPID 后缀，如 `databak-1250000000`）、地域、对象前缀。
+3. 填写 SecretId、SecretKey、存储桶（需带 APPID 后缀，如 `sigxoroperations-1250000000`）、地域、对象前缀。
 4. 保存后立即生效；点 **测试存储读写**，平台会写入并删除一个临时对象，验证凭据、桶权限和网络。
 5. 之后上传的备份直接写入 COS。
 
 说明：
 
 - 所有存储参数（含密钥）保存在 SQLite；读取配置的接口会隐藏 SecretKey，只返回“已保存”标记。
-- SQLite（`databak.db`）只保存元数据；备份内容在 COS。
+- SQLite（`sigxor-operations.db`）只保存元数据；备份内容在 COS。
 - 存储桶建议**私有读写**。下载接口返回 `302` 到短期预签名 URL（默认 5 分钟），大文件不经过 Go 进程。
 - 上传同样直传：平台签发有效期 24 小时的预签名 PUT，应用把文件直接写入桶，平台只用 HEAD 校验对象存在与大小。COS 后端下 multipart 上传会被拒绝，避免占用服务器带宽。
 - 在后台页面用浏览器上传时需要给桶配置 CORS：允许站点来源、方法 `PUT`、请求头 `Content-Type`（启用加密或存储类型时再加 `x-cos-server-side-encryption`、`x-cos-storage-class`）。
@@ -177,7 +190,7 @@ curl -fsS -X POST "$BASE_URL/api/v1/heartbeat" \
 - 可选开启服务端加密（AES256）和低频存储类型。
 - 已有备份时，切换后端 / 桶 / 地域 / 前缀会被拒绝，避免旧备份下载失效；仅更换密钥、加密方式、存储类型不受影响。
 - 本地后端会把文件放在 `<data_dir>/blobs`，适合开发与单机试用。
-- 旧版本的 `config.yaml storage` 段和 `DATABAK_COS_*` 环境变量已不再读取；升级后请到界面重新填写一次。
+- 旧版本的 `config.yaml storage` 段和旧的环境变量已不再读取；升级后请到界面重新填写一次。
 
 ## 开放 API
 
@@ -221,12 +234,12 @@ Base URL 为桌面版本地 HTTP 服务地址（保存在 `<数据目录>/listen
 
 | 项目 | 说明 |
 |---|---|
-| 数据目录 | `%APPDATA%\FirenebOps\data`（Windows）、`~/Library/Application Support/FirenebOps/data`（macOS）、`~/.config/FirenebOps/data`（Linux）；可用 `-data-dir` 或 `DATABAK_DATA_DIR` 覆盖 |
-| 数据库 | `<数据目录>/databak.db` |
+| 数据目录 | `%APPDATA%\SigxorOperations\data`（Windows）、`~/Library/Application Support/SigxorOperations/data`（macOS）、`~/.config/SigxorOperations/data`（Linux）；可用 `-data-dir` 或 `SIGXOROPERATIONS_DATA_DIR` 覆盖；首次启动只读导入旧目录 `%APPDATA%\SigxorOps\data`、`%APPDATA%\SigXorOps\data`、`%APPDATA%\FirenebOps\data`、`%APPDATA%\fireneb-ops\data` |
+| 数据库 | `<数据目录>/sigxor-operations.db` |
 | 本地监听端口 | `<数据目录>/listen_port` |
-| 日志 | `<数据目录>/logs/fireneb-ops.log` |
+| 日志 | `<数据目录>/logs/sigxor-operations.log` |
 
-可选环境变量（不配置也能正常工作）：`DATABAK_DATA_DIR`。对象存储没有环境变量，全部在界面配置。
+可选环境变量（不配置也能正常工作）：`SIGXOROPERATIONS_DATA_DIR`。对象存储没有环境变量，全部在界面配置。
 
 ## 测试
 
@@ -235,10 +248,10 @@ go test ./...
 go vet ./...
 
 # 端到端冒烟（对运行中的本地 HTTP 服务执行；会写入测试数据）
-DATABAK_BASE_URL=http://127.0.0.1:<listen_port> DATABAK_PASSWORD=smoke-pass-123 python -I scripts/smoke.py
+SIGXOROPERATIONS_BASE_URL=http://127.0.0.1:<listen_port> SIGXOROPERATIONS_PASSWORD=smoke-pass-123 python -I scripts/smoke.py
 
 # 浏览器 UI 冒烟（可选，需要 headless Chrome 开 9222 端口）
-DATABAK_BASE_URL=http://127.0.0.1:<listen_port> DATABAK_PASSWORD=smoke-pass-123 node scripts/ui_smoke.mjs
+SIGXOROPERATIONS_BASE_URL=http://127.0.0.1:<listen_port> SIGXOROPERATIONS_PASSWORD=smoke-pass-123 node scripts/ui_smoke.mjs
 ```
 
 `scripts/smoke.py` 覆盖登录、应用/密钥、上传校验、UTF-8 文件名、Range 下载、跨应用隔离、

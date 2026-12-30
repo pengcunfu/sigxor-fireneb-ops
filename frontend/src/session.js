@@ -1,7 +1,7 @@
 import { reactive } from 'vue'
 
-const TOKEN_KEY = 'databak_token'
-const USER_KEY = 'databak_user'
+const TOKEN_KEY = 'sigxoroperations_token'
+const USER_KEY = 'sigxoroperations_user'
 
 function readJSON(key) {
   try {
@@ -14,7 +14,7 @@ function readJSON(key) {
 export const session = reactive({
   token: localStorage.getItem(TOKEN_KEY) || '',
   user: readJSON(USER_KEY),
-  siteName: '燧岚运维台',
+  siteName: '燧岚运维',
   settings: null,
   bootError: '',
 })
@@ -34,5 +34,5 @@ export function clearSession() {
 }
 
 export function setSiteName(name) {
-  session.siteName = name || '燧岚运维台'
+  session.siteName = name || '燧岚运维'
 }

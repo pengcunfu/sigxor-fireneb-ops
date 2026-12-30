@@ -2,7 +2,7 @@
 # 把目录打成 tar.gz 后上传。
 #
 # 依赖：tar、gzip、curl
-# 必填：DATABAK_URL、DATABAK_API_KEY、BACKUP_PATH
+# 必填：SIGXOROPERATIONS_URL、SIGXOROPERATIONS_API_KEY、BACKUP_PATH
 # 可选：TAR_EXCLUDES（空格分隔的排除模式，例如 "*.log cache tmp"）
 set -euo pipefail
 

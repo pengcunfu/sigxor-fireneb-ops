@@ -11,7 +11,7 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	"databak/internal/agentproto"
+	"SigxorOperations/internal/agentproto"
 )
 
 func TestToAgentWSURL(t *testing.T) {

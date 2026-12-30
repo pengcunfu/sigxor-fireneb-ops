@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
-	"databak/internal/agentproto"
-	"databak/internal/storage"
+	"SigxorOperations/internal/agentproto"
+	"SigxorOperations/internal/storage"
 )
 
 // Engine evaluates enabled rules on every agent report. Rules are cached and
@@ -45,9 +45,9 @@ func (e *Engine) Evaluate(hostID uint, snap *agentproto.Snapshot) {
 	rules := e.loadRules()
 	now := time.Now().UTC()
 	type firing struct {
-		rule  *storage.MetricRule
+		rule   *storage.MetricRule
 		target string
-		value float64
+		value  float64
 	}
 	var fires, resolves []firing
 

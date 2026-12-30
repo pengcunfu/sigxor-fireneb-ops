@@ -14,12 +14,12 @@ import (
 
 // Agent update distribution: admin uploads versioned binaries under
 // <data_dir>/updates, agents poll check and download with their agent key.
-// Filename convention: fireneb-ops-agent-<version>-<os>-<arch>[.exe] — the
+// Filename convention: sigxor-ops-agent-<version>-<os>-<arch>[.exe] — the
 // version, OS and arch are parsed out of the name. The legacy smon-agent
-// prefix is still accepted so agents installed before the rename keep
-// self-updating.
+// prefixes (smon-agent, fireneb-ops-agent) are still accepted so agents
+// installed before earlier renames keep self-updating.
 
-var updateNameRe = regexp.MustCompile(`^((?:smon|fireneb-ops)-agent)-([A-Za-z0-9._+~-]+)-([a-z0-9]+)-([a-z0-9]+)(\.exe)?$`)
+var updateNameRe = regexp.MustCompile(`^((?:smon|fireneb-ops|sigxor-ops)-agent)-([A-Za-z0-9._+~-]+)-([a-z0-9]+)-([a-z0-9]+)(\.exe)?$`)
 
 type updateFile struct {
 	Filename   string `json:"filename"`
@@ -138,7 +138,7 @@ func (s *Server) adminUploadUpdate(w http.ResponseWriter, r *http.Request) {
 	name := filepath.Base(header.Filename)
 	if _, ok := parseUpdateName(name); !ok {
 		writeError(w, http.StatusBadRequest,
-			`文件名必须符合 fireneb-ops-agent-<版本>-<os>-<arch>[.exe]，例如 fireneb-ops-agent-1.2.0-linux-amd64`)
+			`文件名必须符合 sigxor-ops-agent-<版本>-<os>-<arch>[.exe]，例如 sigxor-ops-agent-1.2.0-linux-amd64`)
 		return
 	}
 	if err := os.MkdirAll(s.updatesDir(), 0o755); err != nil {

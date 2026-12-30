@@ -12,9 +12,9 @@ func testCOS(t *testing.T) *COS {
 	c, err := NewCOS(COSConfig{
 		SecretID:   "AKIDtest",
 		SecretKey:  "secret-test",
-		Bucket:     "databak-1250000000",
+		Bucket:     "sigxoroperations-1250000000",
 		Region:     "ap-guangzhou",
-		Prefix:     "databak/",
+		Prefix:     "SigxorOperations/",
 		PresignTTL: 5 * time.Minute,
 	}, t.TempDir())
 	if err != nil {
@@ -29,23 +29,23 @@ func TestCOSInfo(t *testing.T) {
 	if info.Kind != "cos" || !info.Presigned {
 		t.Fatalf("info = %+v", info)
 	}
-	if !strings.Contains(info.Location, "databak-1250000000.cos.ap-guangzhou.myqcloud.com") {
+	if !strings.Contains(info.Location, "sigxoroperations-1250000000.cos.ap-guangzhou.myqcloud.com") {
 		t.Fatalf("location = %q", info.Location)
 	}
-	if info.Prefix != "databak/" || info.PresignTTLSeconds != 300 {
+	if info.Prefix != "SigxorOperations/" || info.PresignTTLSeconds != 300 {
 		t.Fatalf("info = %+v", info)
 	}
 }
 
 func TestCOSPresignDownloadURL(t *testing.T) {
 	c := testCOS(t)
-	u, err := c.PresignGet(context.Background(), "databak/1/2026/10/abc.bin", "演示备份.sql", 5*time.Minute)
+	u, err := c.PresignGet(context.Background(), "SigxorOperations/1/2026/10/abc.bin", "演示备份.sql", 5*time.Minute)
 	if err != nil {
 		t.Fatalf("PresignGet: %v", err)
 	}
 	for _, want := range []string{
-		"databak-1250000000.cos.ap-guangzhou.myqcloud.com",
-		"databak/1/2026/10/abc.bin",
+		"sigxoroperations-1250000000.cos.ap-guangzhou.myqcloud.com",
+		"SigxorOperations/1/2026/10/abc.bin",
 		"q-sign-algorithm=sha1",
 		"response-content-disposition=",
 		"response-content-type=application%2Foctet-stream",
@@ -89,7 +89,7 @@ func TestCOSNewKey(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewKey: %v", err)
 	}
-	if !strings.HasPrefix(key, "databak/7/") || !strings.HasSuffix(key, ".bin") {
+	if !strings.HasPrefix(key, "SigxorOperations/7/") || !strings.HasSuffix(key, ".bin") {
 		t.Fatalf("key = %q", key)
 	}
 	other, _ := c.NewKey(7)
@@ -100,7 +100,7 @@ func TestCOSNewKey(t *testing.T) {
 
 func TestCOSPresignPut(t *testing.T) {
 	c := testCOS(t)
-	key := "databak/1/2026/10/abc.bin"
+	key := "SigxorOperations/1/2026/10/abc.bin"
 	up, err := c.PresignPut(context.Background(), key, time.Hour)
 	if err != nil {
 		t.Fatalf("PresignPut: %v", err)
@@ -109,7 +109,7 @@ func TestCOSPresignPut(t *testing.T) {
 		t.Fatalf("method = %q", up.Method)
 	}
 	for _, want := range []string{
-		"databak-1250000000.cos.ap-guangzhou.myqcloud.com",
+		"sigxoroperations-1250000000.cos.ap-guangzhou.myqcloud.com",
 		"q-sign-algorithm=sha1",
 		"q-header-list=",
 		"content-type",

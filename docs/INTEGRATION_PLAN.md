@@ -1,4 +1,4 @@
-# SigXorOps 燧岚运维台集成执行计划
+# SigxorOperations 燧岚运维集成执行计划
 
 > 状态：阶段 0–7 已完成（2026-10-30）。阶段 7 中「远程应急处置（进程/服务管理）」
 > 与「通知渠道扩展（SMTP/飞书等）」为未实现的剩余可选项，按需再启动。
@@ -7,12 +7,12 @@
 > 与 `D:\Fireneb\Projects\InternalProjects\_archived\monitor`（单机系统监控）的功能集成进本项目，
 > 项目定位从「自托管备份与探活平台」升级为：
 >
-> **SigXorOps 燧岚运维台 — 数据备份 · 服务器状态监控 · 软件授权验证 一体化平台**
+> **SigxorOperations 燧岚运维 — 数据备份 · 服务器状态监控 · 软件授权验证 一体化平台**
 >
 > 注意：agent 与平台的传输已在后续版本改为 WebSocket 长连接（`GET /api/v1/agent/ws`）。
 > 本文下方的 `POST /api/v1/agent/report` 是初始设计记录，当前接口以 `docs/API.md` 为准。
 
-按阶段顺序执行，每个阶段独立可验证。Go module 名保持 `databak`，二进制 `databak`（服务端）不变；
+按阶段顺序执行，每个阶段独立可验证。Go module 名为 `SigxorOperations`，桌面版二进制为 `SigxorOperations.exe`；
 新增第二个二进制 `agent`（客户端 exe），module 不拆分，直接在仓库内加 `cmd/agent`。
 
 ---
@@ -24,7 +24,7 @@
 ┌──────────────────────────┐
 │  agent.exe（新增客户端）   │   HTTPS POST /api/v1/agent/report
 │  gopsutil 采集:           │ ────────────────────────────▶  ┌─────────────────────────────┐
-│  CPU/内存/负载/磁盘/IO/    │   X-Agent-Key 认证             │ 燧岚运维台（databak 二进制）  │
+│  CPU/内存/负载/磁盘/IO/    │   X-Agent-Key 认证             │ 燧岚运维（sigxoroperations 二进制）  │
 │  网卡/Top进程/系统服务     │ ◀────────────────────────────  │                             │
 └──────────────────────────┘   GET /api/v1/agent/config      │  · 备份（现有，不动）         │
                                （可选：下发采集间隔）          │  · 探针/心跳（现有，不动）     │
@@ -195,8 +195,8 @@ type MetricRule struct {
 
 新增 `cmd/agent/main.go`，采集逻辑放 `internal/agent/`（collector 从 monitor 搬运改造）：
 
-- **机器指纹**：首次运行生成 UUID 存本地文件（`%ProgramData%/fireneb-ops-agent/agent.id` 或
-  `/var/lib/fireneb-ops-agent/agent.id`），加上 hostname 一起作为 MachineID 上报，跨重启稳定。
+- **机器指纹**：首次运行生成 UUID 存本地文件（`%ProgramData%/sigxor-ops-agent/agent.id` 或
+  `/var/lib/sigxor-ops-agent/agent.id`），加上 hostname 一起作为 MachineID 上报，跨重启稳定。
 - **认证**：管理员在后台「服务器」页新建 Host → 生成一次性 agent key（`agk_...`）→
   agent 配置文件填入。与服务端 APIKey 同构，服务端只存哈希。
 - **上报**：单端点 `POST /api/v1/agent/report`，一次带全量（host 信息 + 快照 + Top 进程 + 服务状态），
@@ -204,7 +204,7 @@ type MetricRule struct {
 - **配置**：`-c agent.yaml`（server_url、agent_key、interval_sec、process_interval_sec、
   service_interval_sec、process_top_n），默认 30/60/60/10。
 - **服务化**：
-  - Windows：文档写 `sc.exe create fireneb-ops-agent binPath= ... start= auto`（monitor 的做法），
+  - Windows：文档写 `sc.exe create sigxor-ops-agent binPath= ... start= auto`（monitor 的做法），
     阶段 7 可加 `-install` 自注册。
   - Linux：提供 systemd unit 模板（照抄 `deploy/monitor.service` 的低权限写法）。
   - 采集本身普通用户即可运行（monitor 的最小权限 SCM + systemd user bus 实践）。
@@ -264,7 +264,7 @@ GET           /api/license-audits               # 审计日志
 ## 7. 阶段划分（按此顺序逐阶段执行）
 
 ### 阶段 0：定位与文档（半天）
-- [ ] README.md、docs/README.md 的项目定位改为「SigXorOps 燧岚运维台：数据备份 · 服务器监控 · 软件授权验证」
+- [ ] README.md、docs/README.md 的项目定位改为「SigxorOperations 燧岚运维：数据备份 · 服务器监控 · 软件授权验证」
 - [ ] `web/index.html` 标题、登录页副标题相应微调（「备份与探活管理平台」→「一体化运维平台」）
 - [ ] docs 目录新增本计划的可浏览版本（`server.go` 的 `docFile` 白名单加新文件名，可选）
 - [ ] `go get github.com/shirou/gopsutil/v4`（monitor 用 v3，直接上 v4，API 兼容）
@@ -340,7 +340,7 @@ GET           /api/license-audits               # 审计日志
 2. **时间统一 UTC**：沿用现有 `NowFunc` UTC 约定；agent 时间不可信，服务端收到后用
    服务端时间落 `Ts`，agent 时间仅作参考字段。
 3. **公开 verify 端点**：原版完全裸奔。集成版必须挂 IP 限流；对外正式使用时启用 App 绑定。
-4. **agent 密钥与 APIKey 隔离**：X-Agent-Key 与 X-API-Key 分开校验、分开前缀（agk_/dbk_），
+4. **agent 密钥与 APIKey 隔离**：X-Agent-Key 与 X-API-Key 分开校验、分开前缀（agk_/sxo_），
    避免 agent key 被拿来调备份 API。
 5. **gopsutil 平台差异**：load 仅 Linux（monitor 已处理，直接照搬返回 0）；
    Windows 服务采集用最小权限 SCM，不要改成 `mgr.Connect()`。
